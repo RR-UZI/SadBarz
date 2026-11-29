@@ -1,0 +1,260 @@
+// coach-chat, run with a fake database and a fake Claude: who can chat, the daily limit, what the coach reads,
+// the chat history it sends to Claude (a long history, coach messages in a row), its tools, Claude failing,
+// and the check-in after new workouts.
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { claude, textMessage, toolMessage } from '../fakes/anthropic';
+import { call, setupDeno } from '../fakes/deno';
+import { fake } from '../fakes/supabase';
+
+const PROFILE = { goal: 'strength', level: 'intermediate', trainingDays: [1, 3, 5], sessionMin: 60, injuries: 'hombro izquierdo' };
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
+const iso = (ms: number) => new Date(ms).toISOString();
+
+function workout(daysAgo: number, reps = 8) {
+  const startedAt = Date.now() - daysAgo * DAY;
+  return {
+    startedAt,
+    finishedAt: startedAt + 50 * 60_000,
+    routineName: 'Lunes · Fuerza',
+    blocks: [{ title: 'Fuerza', format: 'sets', status: 'done', durationSec: 900, entries: [{ exerciseId: 'ex_pull', rounds: 4, reps }], feel: 'hard' }],
+  };
+}
+
+/** Chat rows the way the app saved them, oldest first, a few minutes apart. */
+function history(roles: ('user' | 'assistant')[], startMsAgo = 2 * DAY) {
+  return roles.map((role, i) => ({
+    id: `m${i}`,
+    user_id: 'u1',
+    role,
+    content: `${role === 'user' ? 'Pregunta' : 'Respuesta'} ${i}`,
+    proposal: null,
+    created_at: iso(Date.now() - startMsAgo + i * 5 * 60_000),
+  }));
+}
+
+type Turn = { role: string; content: unknown };
+
+/** What the API requires of the messages: start with the athlete, take turns, nothing empty. */
+function expectValidTurns(messages: Turn[]) {
+  expect(messages.length).toBeGreaterThan(0);
+  expect(messages[0].role).toBe('user');
+  messages.forEach((m, i) => {
+    if (i) expect(m.role, `turn ${i} repeats ${m.role}`).not.toBe(messages[i - 1].role);
+    if (typeof m.content === 'string') expect(m.content.trim(), `turn ${i} is empty`).not.toBe('');
+    else expect((m.content as unknown[]).length, `turn ${i} is empty`).toBeGreaterThan(0);
+  });
+  expect(messages[messages.length - 1].role).toBe('user');
+}
+
+const firstAsk = () => claude.calls[0] as { messages: Turn[]; system: { text: string }[]; tools: { name: string }[] };
+
+beforeAll(async () => {
+  setupDeno({ ANTHROPIC_API_KEY: 'test' });
+  await import('../../supabase/functions/coach-chat/index.ts');
+});
+
+beforeEach(() => {
+  fake.reset();
+  claude.reset();
+  fake.users['athlete-jwt'] = { id: 'u1', app_metadata: { plan: 'pro' }, user_metadata: { name: 'Uzi', profile: PROFILE } };
+  fake.users['free-jwt'] = { id: 'u2', app_metadata: { plan: 'free' }, user_metadata: { profile: PROFILE } };
+  fake.users['admin-jwt'] = { id: 'u3', app_metadata: { admin: true }, user_metadata: { profile: PROFILE } };
+  fake.tables.user_data = [{ user_id: 'u1', data: { workouts: [workout(1)], exercises: [{ id: 'ex_pull', name: 'Dominadas' }] } }];
+  claude.answer = () => textMessage('¡Qué onda! ¿Cómo te fue hoy?');
+});
+
+describe('who can chat', () => {
+  it('needs a session', async () => {
+    expect((await call({ message: 'hi' }, 'nobody')).status).toBe(401);
+  });
+
+  it('is for Pro athletes and admins', async () => {
+    expect(await call({ message: 'hi' }, 'free-jwt')).toEqual({ status: 403, json: { error: 'pro' } });
+    expect((await call({ message: 'hi' }, 'admin-jwt')).status).toBe(200);
+  });
+
+  it('turns away an empty or very long message without asking Claude', async () => {
+    expect(await call({ message: '   ' })).toEqual({ status: 400, json: { error: 'empty' } });
+    expect(await call({ message: 'x'.repeat(1001) })).toEqual({ status: 400, json: { error: 'long' } });
+    expect(claude.calls).toHaveLength(0);
+  });
+});
+
+describe('an answer', () => {
+  it('answers "hi" and saves both messages', async () => {
+    const res = await call({ message: 'hi' });
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({ reply: '¡Qué onda! ¿Cómo te fue hoy?', left: 29, proposal: null });
+    expect(fake.tables.coach_messages.map((m) => [m.role, m.content])).toEqual([
+      ['user', 'hi'],
+      ['assistant', '¡Qué onda! ¿Cómo te fue hoy?'],
+    ]);
+    expect(res.json.id).toBe(fake.tables.coach_messages[1].id);
+  });
+
+  it('allows 30 messages a day, and admins have no limit', async () => {
+    fake.tables.coach_messages = Array.from({ length: 30 }, (_, i) => ({ user_id: 'u1', role: 'user', content: `m${i}`, created_at: iso(Date.now() - HOUR) }));
+    expect(await call({ message: 'hi' })).toEqual({ status: 429, json: { error: 'limit' } });
+
+    fake.tables.coach_messages = fake.tables.coach_messages.map((m) => ({ ...m, created_at: iso(Date.now() - 2 * DAY) }));
+    expect((await call({ message: 'hi' })).status).toBe(200);
+
+    fake.tables.coach_messages.push(...Array.from({ length: 40 }, () => ({ user_id: 'u3', role: 'user', content: 'x', created_at: iso(Date.now()) })));
+    expect((await call({ message: 'hi' }, 'admin-jwt')).json).toMatchObject({ left: null });
+  });
+
+  it('tells the coach who the athlete is: notes, answers, workouts, plan and watch', async () => {
+    fake.tables.coach_notes = [{ user_id: 'u1', notes: '- Compite en Monterrey el 14 de diciembre' }];
+    fake.tables.coach_plans = [
+      { user_id: 'u1', status: 'approved', created_at: iso(Date.now() - DAY), plan: { summary: 'Fuerza', days: [{ day: 1, routine: { name: 'Lunes · Lastre', blocks: [{ title: 'Dominadas' }] } }] } },
+    ];
+    fake.tables.health_days = [{ user_id: 'u1', day: iso(Date.now() - DAY).slice(0, 10), sleep_min: 380, resting_hr: 58, hrv_ms: 41 }];
+    await call({ message: 'hi' });
+    const about = firstAsk().system[1].text;
+    expect(about).toContain('Compite en Monterrey');
+    expect(about).toContain('hombro izquierdo');
+    expect(about).toContain('4x8 Dominadas');
+    expect(about).toContain('lunes: Lunes · Lastre (Dominadas)');
+    expect(about).toContain('"sleepMin":380');
+    // With a plan, the coach may propose a change to it.
+    expect(firstAsk().tools.map((t) => t.name)).toEqual(['remember', 'propose_plan_change']);
+  });
+
+  it("doesn't offer plan changes without a plan, and says when there's no watch", async () => {
+    await call({ message: 'hi' });
+    expect(firstAsk().tools.map((t) => t.name)).toEqual(['remember']);
+    expect(firstAsk().system[1].text).toContain('No watch connected');
+  });
+});
+
+describe('the chat history Claude reads', () => {
+  it('sends the last 16 messages of a long chat, in order, ending with the new one', async () => {
+    fake.tables.coach_messages = history(Array.from({ length: 60 }, (_, i) => (i % 2 ? 'assistant' : 'user')));
+    await call({ message: 'hi' });
+    const turns = firstAsk().messages;
+    expectValidTurns(turns);
+    expect(turns).toHaveLength(17);
+    expect(turns[0].content).toBe('Pregunta 44');
+    expect(turns[15].content).toBe('Respuesta 59');
+    expect(turns[16].content).toBe('hi');
+  });
+
+  it('skips coach messages at the start and joins two in a row', async () => {
+    // A check-in message opens the window, and two check-ins came one after another.
+    fake.tables.coach_messages = history(['assistant', 'user', 'assistant', 'assistant', 'assistant']);
+    await call({ message: 'hi' });
+    const turns = firstAsk().messages;
+    expectValidTurns(turns);
+    expect(turns.map((t) => t.role)).toEqual(['user', 'assistant', 'user']);
+    expect(turns[1].content).toBe('Respuesta 2\n\nRespuesta 3\n\nRespuesta 4');
+  });
+
+  it('works when the only earlier messages are from the coach', async () => {
+    fake.tables.coach_messages = history(['assistant', 'assistant']);
+    await call({ message: 'hi' });
+    expectValidTurns(firstAsk().messages);
+    expect(firstAsk().messages).toEqual([{ role: 'user', content: 'hi' }]);
+  });
+
+  it('joins the new message to an earlier one that never got an answer', async () => {
+    fake.tables.coach_messages = history(['user', 'assistant', 'user']);
+    await call({ message: 'hi' });
+    const turns = firstAsk().messages;
+    expectValidTurns(turns);
+    expect(turns[2].content).toBe('Pregunta 2\n\nhi');
+  });
+
+  it('notes a plan change the coach already proposed', async () => {
+    const rows = history(['user', 'assistant']);
+    rows[1].proposal = { summary: 'Menos muscle ups', change: 'x', planId: 'p1' } as never;
+    fake.tables.coach_messages = rows;
+    await call({ message: 'hi' });
+    expect(firstAsk().messages[1].content).toContain('[Plan change proposed: Menos muscle ups (the athlete sent it to Uzi)]');
+  });
+
+  it('keeps turns valid with a long, messy chat (random coach and athlete messages)', async () => {
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let run = 0; run < 25; run++) {
+      claude.reset();
+      claude.answer = () => textMessage('ok');
+      fake.tables.coach_messages = history(Array.from({ length: 5 + Math.floor(random() * 40) }, () => (random() < 0.5 ? 'user' : 'assistant')));
+      expect((await call({ message: 'hi' })).status).toBe(200);
+      expectValidTurns(firstAsk().messages);
+    }
+  });
+});
+
+describe('tools', () => {
+  it('saves what the coach chose to remember at the end of its notes', async () => {
+    fake.tables.coach_notes = [{ user_id: 'u1', notes: '- Entrena en la mañana' }];
+    claude.answer = () => ({ ...toolMessage('Va, lo tengo en cuenta.', [{ name: 'remember', input: { note: 'Le duele el hombro en fondos' } }]), stop_reason: 'end_turn' });
+    expect((await call({ message: 'me duele el hombro' })).json.reply).toBe('Va, lo tengo en cuenta.');
+    expect(fake.tables.coach_notes[0].notes).toMatch(/^- Entrena en la mañana\n- \d{4}-\d{2}-\d{2}: Le duele el hombro en fondos$/);
+  });
+
+  it('goes on to write the answer when it calls a tool first', async () => {
+    fake.tables.coach_plans = [{ user_id: 'u1', status: 'approved', created_at: iso(Date.now()), plan: { days: [{ day: 1, routine: { name: 'Lunes', blocks: [] } }] } }];
+    const answers = [
+      toolMessage('', [{ name: 'propose_plan_change', input: { summary: 'Lunes más ligero', change: 'Bajar muscle ups', details: ['Lunes · Bloque 2: muscle ups 10 → 6'] } }]),
+      textMessage('Te propongo bajar los muscle ups del lunes.'),
+    ];
+    claude.answer = () => answers.shift()!;
+    const res = await call({ message: 'el lunes es mucho' });
+    expect(res.json).toMatchObject({
+      reply: 'Te propongo bajar los muscle ups del lunes.',
+      proposal: { summary: 'Lunes más ligero', change: 'Bajar muscle ups', details: ['Lunes · Bloque 2: muscle ups 10 → 6'] },
+    });
+    const second = claude.calls[1] as { messages: Turn[] };
+    expect(second.messages.at(-1)).toMatchObject({ role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1' }] });
+  });
+});
+
+describe('when Claude fails', () => {
+  it('answers 500 with the reason, and saves nothing', async () => {
+    claude.answer = () => {
+      throw new Error('401 invalid x-api-key');
+    };
+    expect(await call({ message: 'hi' })).toEqual({ status: 500, json: { error: 'failed', detail: '401 invalid x-api-key' } });
+    expect(fake.tables.coach_messages ?? []).toEqual([]);
+  });
+
+  it('says it can\'t help when Claude refuses', async () => {
+    claude.answer = () => textMessage('', 'refusal');
+    expect((await call({ message: 'hi', language: 'en' })).json.reply).toBe("I can't help with that one. Ask me anything about your training.");
+  });
+});
+
+describe('check-in after new workouts', () => {
+  const LEARNED = { notes: '- Tu progreso: 4x8 dominadas', message: '¡Buen lunes! 4x8 dominadas, se ve la fuerza.' };
+
+  it('does nothing when there are no new workouts', async () => {
+    fake.tables.coach_notes = [{ user_id: 'u1', notes: 'x', learned_until: Date.now() }];
+    expect(await call({ checkIn: true })).toEqual({ status: 200, json: { message: null } });
+    expect(claude.calls).toHaveLength(0);
+  });
+
+  it('updates its notes and writes to the athlete about the latest workout', async () => {
+    claude.answer = () => textMessage(JSON.stringify(LEARNED));
+    const res = await call({ checkIn: true });
+    expect(res.json).toMatchObject({ message: { content: LEARNED.message } });
+    expect(fake.tables.coach_notes[0]).toMatchObject({ notes: LEARNED.notes, learning_at: null, learned_until: (fake.tables.user_data[0].data as { workouts: { finishedAt: number }[] }).workouts[0].finishedAt });
+    expect(fake.tables.coach_messages.map((m) => [m.role, m.content])).toEqual([['assistant', LEARNED.message]]);
+  });
+
+  it('runs one check-in at a time', async () => {
+    fake.tables.coach_notes = [{ user_id: 'u1', notes: '', learned_until: 0, learning_at: iso(Date.now() - 60_000) }];
+    expect(await call({ checkIn: true })).toEqual({ status: 200, json: { message: null } });
+    expect(claude.calls).toHaveLength(0);
+  });
+
+  it('lets go of the lock when Claude fails', async () => {
+    claude.answer = () => {
+      throw new Error('overloaded');
+    };
+    expect(await call({ checkIn: true })).toEqual({ status: 500, json: { error: 'failed', detail: 'overloaded' } });
+    expect(fake.tables.coach_notes[0].learning_at).toBeNull();
+  });
+});
