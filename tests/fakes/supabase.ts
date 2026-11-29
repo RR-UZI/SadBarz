@@ -57,6 +57,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string } |
   private patch: Row = {};
   private conflict: string[] = [];
   private returning = false;
+  private keepExisting = false;
 
   constructor(private table: string) {}
 
@@ -72,10 +73,11 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string } |
     this.payload = Array.isArray(rows) ? rows : [rows];
     return this;
   }
-  upsert(rows: Row | Row[], opts?: { onConflict?: string }) {
+  upsert(rows: Row | Row[], opts?: { onConflict?: string; ignoreDuplicates?: boolean }) {
     this.action = 'upsert';
     this.payload = Array.isArray(rows) ? rows : [rows];
     this.conflict = (opts?.onConflict ?? 'id').split(',').map((s) => s.trim());
+    this.keepExisting = !!opts?.ignoreDuplicates;
     return this;
   }
   update(patch: Row) {
@@ -124,6 +126,26 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string } |
     this.filters.push((r) => (read(r, col) ?? null) !== v);
     return this;
   }
+  /** PostgREST's or filter, for the forms the functions use: "a.is.null,b.lt.2026-01-01T00:00:00Z". */
+  or(filters: string) {
+    const tests = filters.split(',').map((f) => {
+      const [col, op, ...rest] = f.split('.');
+      const v = rest.join('.');
+      return (r: Row) => {
+        const x = read(r, col) as string | number | null | undefined;
+        if (op === 'is' && v === 'null') return x == null;
+        if (op === 'eq') return String(x) === v;
+        if (x == null) return false;
+        if (op === 'lt') return x < v;
+        if (op === 'lte') return x <= v;
+        if (op === 'gt') return x > v;
+        if (op === 'gte') return x >= v;
+        throw new Error(`fake supabase: or(${f}) not supported`);
+      };
+    });
+    this.filters.push((r) => tests.some((t) => t(r)));
+    return this;
+  }
   order(col: string, opts?: { ascending?: boolean; nullsFirst?: boolean }) {
     this.orders.push({ col, asc: opts?.ascending ?? true, nullsFirst: opts?.nullsFirst ?? false });
     return this;
@@ -153,6 +175,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string } |
     } else if (this.action === 'upsert') {
       for (const r of this.payload) {
         const at = rows.findIndex((x) => this.conflict.every((c) => x[c] === r[c]));
+        if (at >= 0 && this.keepExisting) continue;
         if (at >= 0) rows[at] = { ...rows[at], ...r };
         else rows.push({ created_at: now, ...r });
         result.push(at >= 0 ? rows[at] : rows[rows.length - 1]);
