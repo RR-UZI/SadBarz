@@ -367,6 +367,16 @@ describe("each workout's heart rate", () => {
     expect(JSON.stringify(claude.calls[0])).toContain('after Fuerza set 1 165->125 (-40)');
   });
 
+  it('gives the minute of the peak for a workout saved without set and rest times', async () => {
+    const old = { ...SUMMARY, peak: { t: 4290, bpm: 175 }, blocks: [], rests: [], recovery: null };
+    fake.tables.workout_heart = [{ ...fake.tables.workout_heart[0], summary: old }];
+    await call({ message: '¿Cómo voy?' });
+    const about = firstAsk().system[1].text;
+    expect(about).toContain('avg 142, max 178 bpm (peak at minute 71:30)');
+    expect(about).toContain('set and rest times were not saved for this workout');
+    expect(about).not.toContain('between blocks');
+  });
+
   it('works before the workout_heart table exists', async () => {
     fake.missing.add('workout_heart');
     expect((await call({ message: 'hi' })).status).toBe(200);
