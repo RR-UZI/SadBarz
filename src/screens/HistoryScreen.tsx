@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoMark } from '../components/Logo';
 import { BestsCard, WeeklyCard } from '../components/ProgressCards';
+import { WorkoutHeartCard } from '../components/WorkoutHeartCard';
 import { Badge, Button, Card, Row, Screen, Txt } from '../components/ui';
 import { useT } from '../i18n';
 import { feedbackText } from '../components/BlockFeedback';
@@ -148,6 +149,7 @@ export function WorkoutDetailScreen({ id }: { id: string }) {
         {dayLabel(w.startedAt)} · {new Date(w.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {clock((w.finishedAt - w.startedAt) / 1000)}
       </Txt>
       <View style={{ gap: space.md, marginTop: space.lg }}>
+        <WorkoutHeartCard workout={w} />
         {w.blocks.map((b, i) => (
           <Card key={i} style={b.status === 'skipped' ? { opacity: 0.6 } : undefined}>
             <Row style={{ justifyContent: 'space-between' }}>
