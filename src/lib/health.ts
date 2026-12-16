@@ -93,7 +93,8 @@ const previewLinked = async () => (await AsyncStorage.getItem(PREVIEW_LINK).catc
 
 // ---------- Google Health ----------
 
-async function fn(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+/** A call to the health-google function (throws 'preview' without a server). */
+export async function fn(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!supabase) throw new Error('preview');
   const { data, error } = await supabase.functions.invoke('health-google', { body: { today: localDay(), ...body } });
   if (error) {
