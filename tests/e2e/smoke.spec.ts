@@ -54,15 +54,16 @@ function workouts() {
 }
 
 /** Signs in a preview athlete (Pro or Free) with the app in `language`. */
-async function signIn(page: Page, opts: { plan: 'pro' | 'free'; language: 'en' | 'es'; extra?: Record<string, string> }) {
+async function signIn(page: Page, opts: { plan: 'pro' | 'free'; language: 'en' | 'es'; extra?: Record<string, string>; data?: Record<string, unknown> }) {
   await page.goto('/');
-  await page.evaluate(({ plan, language, profile, workouts, extra }) => {
+  await page.evaluate(({ plan, language, profile, workouts, extra, data }) => {
     localStorage.clear();
     localStorage.setItem('sadbarz:preview-accounts', JSON.stringify({ 'athlete@example.com': { id: 'u1', name: 'Alex', hash: 'x', plan, profile } }));
     localStorage.setItem('sadbarz:preview-session', 'athlete@example.com');
-    localStorage.setItem('sadbarz:v1:u1', JSON.stringify({ settings: { language }, workouts }));
+    const settings = { language, ...((data?.settings as object) ?? {}) };
+    localStorage.setItem('sadbarz:v1:u1', JSON.stringify({ workouts, ...data, settings }));
     for (const [k, v] of Object.entries(extra ?? {})) localStorage.setItem(k, v);
-  }, { ...opts, profile: PROFILE, workouts: workouts() });
+  }, { ...opts, data: opts.data ?? {}, profile: PROFILE, workouts: workouts() });
   await page.reload();
 }
 
@@ -203,7 +204,6 @@ test("a coach plan written in Spanish reads in English when the app is in Englis
 
 test('a workout saves when each set and rest happened', async ({ page }) => {
   const errors = watchErrors(page);
-  await signIn(page, { plan: 'pro', language: 'en' });
   // One block of 2 sets with a 2 second rest, and no get-ready countdown, so it runs in a few seconds.
   const routine = {
     id: 'r1',
@@ -212,11 +212,7 @@ test('a workout saves when each set and rest happened', async ({ page }) => {
     createdAt: 1,
     updatedAt: 1,
   };
-  await page.evaluate((r) => {
-    const data = JSON.parse(localStorage.getItem('sadbarz:v1:u1')!);
-    localStorage.setItem('sadbarz:v1:u1', JSON.stringify({ ...data, routines: [r], settings: { ...data.settings, leadInSec: 0, autoStartNext: false } }));
-  }, routine);
-  await page.reload();
+  await signIn(page, { plan: 'pro', language: 'en', data: { routines: [routine], settings: { leadInSec: 0, autoStartNext: false } } });
 
   await tab(page, 'Routines').click();
   await page.getByText('Timeline test').first().click();
