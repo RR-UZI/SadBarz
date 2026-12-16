@@ -1012,6 +1012,8 @@ export const es = {
   'heart.partial': 'Tu reloj solo tiene frecuencia del {pct}% de este entrenamiento.',
   'health.reconnectWrite': 'Vuelve a conectar Google para que SadBarz también guarde tus entrenamientos en Google Health, como Calistenia.',
   'health.reconnect': 'Volver a conectar',
+  'heart.peakAt': 'Pico: {bpm} lpm al minuto {at}',
+  'heart.noTimeline': 'Este entrenamiento es de antes de que SadBarz guardara cuándo fue cada serie y descanso, así que no podemos medir la recuperación. Tus entrenamientos nuevos sí la tienen.',
 };
 
 export type StringKey = keyof typeof es;

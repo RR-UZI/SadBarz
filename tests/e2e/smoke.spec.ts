@@ -275,3 +275,22 @@ test('Spanish: the heart rate reads in Spanish, and Free athletes do not get it'
   await expect(page.getByText('♥ Frecuencia cardiaca')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('an older workout without set and rest times shows its peak by the clock', async ({ page }) => {
+  const errors = watchErrors(page);
+  const start = Date.now() - 86_400_000;
+  const old = {
+    id: 'old1',
+    routineName: 'Sin tiempos',
+    totalBlocks: 1,
+    startedAt: start,
+    finishedAt: start + 30 * 60_000,
+    blocks: [{ blockId: 'b1', title: 'Fuerza', format: 'sets', status: 'done', durationSec: 900, entries: [] }],
+  };
+  await signIn(page, { plan: 'pro', language: 'en', data: { workouts: [old] } });
+  await tab(page, 'History').click();
+  await page.getByText('Sin tiempos').first().click();
+  await expect(page.getByText(/^Peak: \d+ bpm at \d+:\d\d$/)).toBeVisible();
+  await expect(page.getByText(/from before SadBarz saved when each set and rest happened/)).toBeVisible();
+  expect(errors).toEqual([]);
+});

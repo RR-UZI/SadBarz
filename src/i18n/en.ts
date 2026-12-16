@@ -1013,4 +1013,6 @@ export const en: Record<StringKey, string> = {
   'heart.partial': 'Your watch only has heart rate for {pct}% of this workout.',
   'health.reconnectWrite': 'Reconnect Google so SadBarz also saves your workouts in Google Health, as Calisthenics.',
   'health.reconnect': 'Reconnect',
+  'heart.peakAt': 'Peak: {bpm} bpm at {at}',
+  'heart.noTimeline': "This workout is from before SadBarz saved when each set and rest happened, so its recovery can't be measured. Your new workouts have it.",
 };
