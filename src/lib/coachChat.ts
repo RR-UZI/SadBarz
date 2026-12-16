@@ -19,6 +19,15 @@ export const MAX_MESSAGE = 1000; // the same limit as the function
 const KEEP = 100; // messages shown (and kept on the device)
 const cacheKey = (userId: string) => `sadbarz:coach-chat:${userId}`;
 
+/** The phone's time zone, so the coach knows the athlete's date and weekday (the server runs in UTC). */
+function timeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function cachedChat(userId: string): Promise<ChatMessage[]> {
   try {
     const raw = await AsyncStorage.getItem(cacheKey(userId));
@@ -67,7 +76,7 @@ export async function sendToCoach(userId: string, before: ChatMessage[], text: s
     return { ok: true, reply, left: null };
   }
   try {
-    const { data, error } = await supabase.functions.invoke('coach-chat', { body: { message: text, language } });
+    const { data, error } = await supabase.functions.invoke('coach-chat', { body: { message: text, language, timeZone: timeZone() } });
     if (!error && data && typeof (data as { reply?: unknown }).reply === 'string') {
       const d = data as { reply: string; left: number | null; id?: number | null; proposal?: Proposal | null };
       const reply: ChatMessage = {
@@ -167,7 +176,7 @@ export async function clearChat(userId: string): Promise<boolean> {
 export async function checkIn(userId: string, before: ChatMessage[], language: Language): Promise<ChatMessage | null> {
   if (!supabase) return null;
   try {
-    const { data, error } = await supabase.functions.invoke('coach-chat', { body: { checkIn: true, language } });
+    const { data, error } = await supabase.functions.invoke('coach-chat', { body: { checkIn: true, language, timeZone: timeZone() } });
     const m = (data as { message?: { id?: number | null; content?: unknown } | null } | null)?.message;
     if (error || !m || typeof m.content !== 'string' || !m.content) return null;
     const message: ChatMessage = { id: m.id ? String(m.id) : `local-${Date.now()}-c`, role: 'assistant', content: m.content, at: Date.now() };

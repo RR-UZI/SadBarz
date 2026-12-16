@@ -1,7 +1,7 @@
 // coach-chat, run with a fake database and a fake Claude: who can chat, the daily limit, what the coach reads,
 // the chat history it sends to Claude (a long history, coach messages in a row), its tools, Claude failing,
 // and the check-in after new workouts.
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { claude, textMessage, toolMessage } from '../fakes/anthropic';
 import { call, setupDeno } from '../fakes/deno';
@@ -108,7 +108,7 @@ describe('an answer', () => {
   it('tells the coach who the athlete is: notes, answers, workouts, plan and watch', async () => {
     fake.tables.coach_notes = [{ user_id: 'u1', notes: '- Compite en Monterrey el 14 de diciembre' }];
     fake.tables.coach_plans = [
-      { user_id: 'u1', status: 'approved', created_at: iso(Date.now() - DAY), plan: { summary: 'Fuerza', days: [{ day: 1, routine: { name: 'Lunes · Lastre', blocks: [{ title: 'Dominadas' }] } }] } },
+      { user_id: 'u1', status: 'approved', created_at: iso(Date.now() - DAY), plan: { summary: 'Fuerza', days: [{ day: 0, routine: { name: 'Lunes · Lastre', blocks: [{ title: 'Dominadas' }] } }] } },
     ];
     fake.tables.health_days = [{ user_id: 'u1', day: iso(Date.now() - DAY).slice(0, 10), sleep_min: 380, resting_hr: 58, hrv_ms: 41 }];
     await call({ message: 'hi' });
@@ -256,5 +256,70 @@ describe('check-in after new workouts', () => {
     };
     expect(await call({ checkIn: true })).toEqual({ status: 500, json: { error: 'failed', detail: 'overloaded' } });
     expect(fake.tables.coach_notes[0].learning_at).toBeNull();
+  });
+});
+
+describe("the athlete's date and weekday", () => {
+  // Wednesday Dec 16 2026, 7:30 PM in Mexico City = Thursday 01:30 UTC.
+  const EVENING_IN_MEXICO = Date.parse('2026-12-17T01:30:00Z');
+  const about = () => firstAsk().system[1].text;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(EVENING_IN_MEXICO);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is the athlete's day, not the server's (UTC is already Thursday)", async () => {
+    await call({ message: 'qué toca mañana?', timeZone: 'America/Mexico_City' });
+    expect(about()).toContain('Today for the athlete: miércoles 2026-12-16, 19:30 (America/Mexico_City). Yesterday was martes 2026-12-15; tomorrow is jueves 2026-12-17.');
+  });
+
+  it('uses the time zone the phone sends, and Mexico City when it sends none or a bad one', async () => {
+    await call({ message: 'hi', timeZone: 'Europe/Madrid' });
+    expect(about()).toContain('Today for the athlete: jueves 2026-12-17, 02:30 (Europe/Madrid)');
+
+    for (const timeZone of [undefined, 'Mars/Olympus', 42]) {
+      claude.reset();
+      claude.answer = () => textMessage('ok');
+      await call({ message: 'hi', timeZone });
+      expect(about()).toContain('Today for the athlete: miércoles 2026-12-16, 19:30 (America/Mexico_City)');
+    }
+  });
+
+  it('names plan days and training days with 0 = Monday, like the app', async () => {
+    fake.tables.coach_plans = [
+      {
+        user_id: 'u1',
+        status: 'approved',
+        created_at: iso(Date.now()),
+        plan: { days: [0, 2, 4].map((d) => ({ day: d, routine: { name: `Rutina ${d}`, blocks: [{ title: 'B' }] } })) },
+      },
+    ];
+    fake.users['athlete-jwt'].user_metadata = { profile: { ...PROFILE, trainingDays: [0, 2, 4] } };
+    await call({ message: 'hi' });
+    expect(about()).toContain('lunes: Rutina 0 (B)\nmiércoles: Rutina 2 (B)\nviernes: Rutina 4 (B)');
+    expect(about()).toContain('"trainingDays":["lunes","miércoles","viernes"]');
+    expect(about()).not.toContain('0=Sunday');
+  });
+
+  it("dates an evening workout on the day it was done", async () => {
+    const tuesdayEvening = Date.parse('2026-12-16T01:00:00Z'); // Tuesday Dec 15, 7 PM in Mexico
+    fake.tables.user_data = [{ user_id: 'u1', data: { workouts: [{ ...workout(0), startedAt: tuesdayEvening, finishedAt: tuesdayEvening + 50 * 60_000 }] } }];
+    await call({ message: 'hi' });
+    expect(about()).toContain('"date":"martes 2026-12-15"');
+  });
+
+  it('dates what the coach remembers on the athlete\'s day', async () => {
+    claude.answer = () => ({ ...toolMessage('Va.', [{ name: 'remember', input: { note: 'Compite el sábado' } }]), stop_reason: 'end_turn' });
+    await call({ message: 'compito el sábado' });
+    expect(fake.tables.coach_notes[0].notes).toBe('- 2026-12-16: Compite el sábado');
+  });
+
+  it('tells the coach to use these dates, not to count weekdays itself', async () => {
+    await call({ message: 'hi' });
+    expect(firstAsk().system[0].text).toContain('never work out a weekday from a date yourself');
   });
 });
