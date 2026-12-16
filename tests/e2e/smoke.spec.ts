@@ -31,6 +31,11 @@ function workouts() {
       totalBlocks: 1,
       startedAt: start,
       finishedAt: start + 50 * 60_000,
+      // 4 sets of 2 minutes with 90 s rests, then the rest of the session
+      timeline: [0, 1, 2, 3].flatMap((n) => [
+        { t: n * 210, k: 'work', b: 0, n: n + 1 },
+        { t: n * 210 + 120, k: 'rest', b: 0, n: n + 1 },
+      ]),
       blocks: [
         {
           blockId: 'b1',
@@ -49,15 +54,16 @@ function workouts() {
 }
 
 /** Signs in a preview athlete (Pro or Free) with the app in `language`. */
-async function signIn(page: Page, opts: { plan: 'pro' | 'free'; language: 'en' | 'es'; extra?: Record<string, string> }) {
+async function signIn(page: Page, opts: { plan: 'pro' | 'free'; language: 'en' | 'es'; extra?: Record<string, string>; data?: Record<string, unknown> }) {
   await page.goto('/');
-  await page.evaluate(({ plan, language, profile, workouts, extra }) => {
+  await page.evaluate(({ plan, language, profile, workouts, extra, data }) => {
     localStorage.clear();
     localStorage.setItem('sadbarz:preview-accounts', JSON.stringify({ 'athlete@example.com': { id: 'u1', name: 'Alex', hash: 'x', plan, profile } }));
     localStorage.setItem('sadbarz:preview-session', 'athlete@example.com');
-    localStorage.setItem('sadbarz:v1:u1', JSON.stringify({ settings: { language }, workouts }));
+    const settings = { language, ...((data?.settings as object) ?? {}) };
+    localStorage.setItem('sadbarz:v1:u1', JSON.stringify({ workouts, ...data, settings }));
     for (const [k, v] of Object.entries(extra ?? {})) localStorage.setItem(k, v);
-  }, { ...opts, profile: PROFILE, workouts: workouts() });
+  }, { ...opts, data: opts.data ?? {}, profile: PROFILE, workouts: workouts() });
   await page.reload();
 }
 
@@ -198,7 +204,6 @@ test("a coach plan written in Spanish reads in English when the app is in Englis
 
 test('a workout saves when each set and rest happened', async ({ page }) => {
   const errors = watchErrors(page);
-  await signIn(page, { plan: 'pro', language: 'en' });
   // One block of 2 sets with a 2 second rest, and no get-ready countdown, so it runs in a few seconds.
   const routine = {
     id: 'r1',
@@ -207,11 +212,7 @@ test('a workout saves when each set and rest happened', async ({ page }) => {
     createdAt: 1,
     updatedAt: 1,
   };
-  await page.evaluate((r) => {
-    const data = JSON.parse(localStorage.getItem('sadbarz:v1:u1')!);
-    localStorage.setItem('sadbarz:v1:u1', JSON.stringify({ ...data, routines: [r], settings: { ...data.settings, leadInSec: 0, autoStartNext: false } }));
-  }, routine);
-  await page.reload();
+  await signIn(page, { plan: 'pro', language: 'en', data: { routines: [routine], settings: { leadInSec: 0, autoStartNext: false } } });
 
   await tab(page, 'Routines').click();
   await page.getByText('Timeline test').first().click();
@@ -242,5 +243,35 @@ test('a workout saves when each set and rest happened', async ({ page }) => {
   const times = saved.timeline.map((m: { t: number }) => m.t);
   expect(times).toEqual([...times].sort((a, b) => a - b));
   expect(times[3] - times[2]).toBeGreaterThanOrEqual(1.9); // the 2 second rest
+  expect(errors).toEqual([]);
+});
+
+test("Pro: a workout's page shows its heart rate, lined up with the sets and rests", async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page, { plan: 'pro', language: 'en' });
+  await tab(page, 'History').click();
+  await page.getByText('Lunes · Fuerza').first().click();
+  await expect(page.getByText('♥ Heart rate')).toBeVisible();
+  await expect(page.getByText(/^Peak: \d+ bpm in Fuerza, set \d$/)).toBeVisible();
+  await expect(page.getByText('Time in each zone')).toBeVisible();
+  // one recovery row per rest, and the trend from the first to the last
+  await expect(page.getByText(/^Fuerza, set [1-4]$/)).toHaveCount(4);
+  await expect(page.getByText(/^First rest −\d+ bpm, last −\d+ bpm$/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Spanish: the heart rate reads in Spanish, and Free athletes do not get it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page, { plan: 'pro', language: 'es' });
+  await tab(page, 'Historial').click();
+  await page.getByText('Lunes · Fuerza').first().click();
+  await expect(page.getByText('♥ Frecuencia cardiaca')).toBeVisible();
+  await expect(page.getByText(/^Pico: \d+ lpm en Fuerza, serie \d$/)).toBeVisible();
+
+  await signIn(page, { plan: 'free', language: 'es' });
+  await tab(page, 'Historial').click();
+  await page.getByText('Lunes · Fuerza').first().click();
+  await expect(page.getByText('Eliminar', { exact: true })).toBeVisible();
+  await expect(page.getByText('♥ Frecuencia cardiaca')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
