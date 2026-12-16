@@ -323,3 +323,53 @@ describe("the athlete's date and weekday", () => {
     expect(firstAsk().system[0].text).toContain('never work out a weekday from a date yourself');
   });
 });
+
+describe("each workout's heart rate", () => {
+  // What health-google saved for a workout: two sets with rests, the recovery falling off.
+  const SUMMARY = {
+    avg: 142,
+    min: 88,
+    max: 178,
+    coverage: 0.96,
+    maxHr: 190,
+    maxHrFrom: 'age',
+    zones: [300, 180, 240, 900, 60],
+    peak: { t: 400, bpm: 178, k: 'work', b: 0, n: 2 },
+    blocks: [{ b: 0, avg: 150, max: 178, workSec: 600 }],
+    rests: [
+      { b: 0, n: 1, t: 200, sec: 90, from: 165, at60: 125, drop: 40 },
+      { b: 0, n: 2, t: 500, sec: 90, from: 178, at60: 156, drop: 22 },
+      { b: 0, n: 3, t: 800, sec: 20, from: 170, at60: null, drop: null },
+    ],
+    recovery: { avg: 31, first: 40, last: 22, count: 2 },
+  };
+
+  beforeEach(() => {
+    const w = { ...workout(1), id: 'wo_1' };
+    fake.tables.user_data = [{ user_id: 'u1', data: { workouts: [w, { ...workout(3), id: 'wo_2' }], exercises: [{ id: 'ex_pull', name: 'Dominadas' }] } }];
+    fake.tables.workout_heart = [{ user_id: 'u1', workout_id: 'wo_1', started_at: iso(w.startedAt), summary: SUMMARY, calories: 410 }];
+  });
+
+  it('tells the coach what the watch measured in each workout that has it', async () => {
+    await call({ message: '¿Cómo voy?' });
+    const about = firstAsk().system[1].text;
+    expect(about).toContain(
+      '"heart":"avg 142, max 178 bpm (peak: Fuerza set 2); minutes in zones of max HR 190: Z1 5, Z2 3, Z3 4, Z4 15, Z5 1; work heart rate: Fuerza avg 150 max 178; drop 1 min into each rest: after Fuerza set 1 165->125 (-40), after Fuerza set 2 178->156 (-22); 410 kcal"',
+    );
+    // the other workout has no heart rate saved: no heart for it
+    expect(about.match(/"heart"/g)).toHaveLength(1);
+    expect(firstAsk().system[0].text).toContain('a drop that gets smaller rest after rest = fatigue building');
+  });
+
+  it('reads it in the check-in after the workout too', async () => {
+    claude.answer = () => textMessage(JSON.stringify({ notes: '- x', message: 'y' }));
+    await call({ checkIn: true });
+    expect(JSON.stringify(claude.calls[0])).toContain('after Fuerza set 1 165->125 (-40)');
+  });
+
+  it('works before the workout_heart table exists', async () => {
+    fake.missing.add('workout_heart');
+    expect((await call({ message: 'hi' })).status).toBe(200);
+    expect(firstAsk().system[1].text).not.toContain('"heart"');
+  });
+});

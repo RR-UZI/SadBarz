@@ -178,3 +178,26 @@ describe('translating a plan', () => {
     expect((await call({ translate: ['Fondos'], language: 'en' }, 'free-jwt')).status).toBe(403);
   });
 });
+
+describe("each workout's heart rate", () => {
+  it('gives the plan writer what the watch measured in recent workouts', async () => {
+    const startedAt = Date.now() - 2 * 86_400_000;
+    const blocks = [{ title: 'Fuerza', format: 'sets', status: 'done', durationSec: 900, entries: [] }];
+    fake.tables.user_data = [{ user_id: 'u1', data: { workouts: [{ id: 'wo_1', startedAt, finishedAt: startedAt + 3_000_000, routineName: 'Lunes', blocks }] } }];
+    fake.tables.workout_heart = [
+      {
+        user_id: 'u1',
+        workout_id: 'wo_1',
+        started_at: new Date(startedAt).toISOString(),
+        calories: null,
+        summary: { avg: 140, max: 176, coverage: 0.6, maxHr: 188, zones: [60, 60, 60, 60, 0], peak: { b: 0, n: 4 }, blocks: [], rests: [{ b: 0, n: 1, from: 160, at60: 140, drop: 20 }] },
+      },
+    ];
+    claude.answer = () => textMessage(JSON.stringify(PLAN));
+    await call(ASK);
+    await settle();
+    const ask = JSON.stringify(claude.calls[0]);
+    expect(ask).toContain('avg 140, max 176 bpm (peak: Fuerza set 4); minutes in zones of max HR 188: Z1 1, Z2 1, Z3 1, Z4 1, Z5 0; drop 1 min into each rest: after Fuerza set 1 160->140 (-20); the watch had heart rate for only 60% of it');
+    expect(ask).toContain('heart in a workout of recentWorkouts is what their watch measured during it');
+  });
+});
