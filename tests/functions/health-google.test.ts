@@ -102,9 +102,9 @@ describe('who can use it', () => {
 
 describe('connecting', () => {
   it('says whether it is set up and connected', async () => {
-    expect((await call({ action: 'status' })).json).toEqual({ configured: true, connected: false, lastSync: null, error: null });
+    expect((await call({ action: 'status' })).json).toEqual({ configured: true, connected: false, lastSync: null, error: null, canWrite: false });
     fake.tables.health_links = [{ ...LINKED, last_sync_at: '2026-11-18T10:00:00Z', last_error: 'sleep: 500' }];
-    expect((await call({ action: 'status' })).json).toEqual({ configured: true, connected: true, lastSync: '2026-11-18T10:00:00Z', error: 'sleep: 500' });
+    expect((await call({ action: 'status' })).json).toEqual({ configured: true, connected: true, lastSync: '2026-11-18T10:00:00Z', error: 'sleep: 500', canWrite: false });
   });
 
   it("sends the athlete to Google's sign-in, only back to SadBarz", async () => {
@@ -411,5 +411,86 @@ describe('the session numbers', () => {
       series.push([t, inSet ? 170 : 170 - (40 - i * 10)]);
     }
     expect(hg.heartSummary(series, spans, 270, 30)!.recovery).toEqual({ avg: 30, first: 40, last: 20, count: 3 });
+  });
+});
+
+describe('saving a workout in Google Health', () => {
+  const WRITE = 'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.writeonly';
+  const START = Date.parse('2026-12-16T18:00:00Z');
+  // 10 s get ready, a set, a 30 s pause, the rest of it
+  const TIMELINE = [
+    { t: 0, k: 'leadin', b: 0 },
+    { t: 10, k: 'work', b: 0, n: 1 },
+    { t: 60, k: 'pause', b: 0 },
+    { t: 90, k: 'work', b: 0, n: 1 },
+    { t: 600, k: 'idle' },
+  ];
+  const EXPORT = { action: 'export', workoutId: 'wo_abc_123', start: START, end: START + 1_200_000, timeline: TIMELINE, utcOffsetMin: -360 };
+
+  beforeEach(() => {
+    fake.tables.health_links = [{ ...LINKED, scopes: `openid ${WRITE}` }];
+    google.answer = (url) =>
+      url.includes('/exercise/dataPoints') ? { body: { name: 'users/me/dataTypes/exercise/dataPoints/123' } } : googleData(url);
+  });
+
+  it('asks Google for the new write permission when connecting', async () => {
+    fake.tables.health_links = [];
+    const { json } = await call({ action: 'start', redirect: 'https://sadbarz.com/' });
+    expect(new URL(json.url as string).searchParams.get('scope')).toContain(WRITE);
+  });
+
+  it('says whether the athlete has allowed it', async () => {
+    expect((await call({ action: 'status' })).json).toMatchObject({ connected: true, canWrite: true });
+    fake.tables.health_links = [{ ...LINKED, scopes: 'openid' }];
+    expect((await call({ action: 'status' })).json).toMatchObject({ connected: true, canWrite: false });
+  });
+
+  it('saves it as a Calisthenics session in their time zone, with its pause', async () => {
+    expect(await call(EXPORT)).toEqual({ status: 200, json: { ok: true, exported: true } });
+    const sent = google.calls.find((c) => c.url.endsWith('/exercise/dataPoints'))!;
+    expect(JSON.parse(sent.body!)).toEqual({
+      dataSource: { recordingMethod: 'ACTIVELY_MEASURED', platform: 'GOOGLE_WEB_API' },
+      exercise: {
+        interval: { startTime: '2026-12-16T18:00:00.000Z', startUtcOffset: '-21600s', endTime: '2026-12-16T18:20:00.000Z', endUtcOffset: '-21600s' },
+        exerciseType: 'CALISTHENICS',
+        activeDuration: '1170s',
+        exerciseEvents: [
+          { eventTime: '2026-12-16T18:00:00.000Z', eventUtcOffset: '-21600s', exerciseEventType: 'START' },
+          { eventTime: '2026-12-16T18:01:00.000Z', eventUtcOffset: '-21600s', exerciseEventType: 'PAUSE' },
+          { eventTime: '2026-12-16T18:01:30.000Z', eventUtcOffset: '-21600s', exerciseEventType: 'RESUME' },
+          { eventTime: '2026-12-16T18:20:00.000Z', eventUtcOffset: '-21600s', exerciseEventType: 'STOP' },
+        ],
+      },
+    });
+    expect(fake.tables.workout_exports).toEqual([expect.objectContaining({ user_id: 'u1', workout_id: 'wo_abc_123', google_name: 'users/me/dataTypes/exercise/dataPoints/123' })]);
+  });
+
+  it('saves each workout once', async () => {
+    await call(EXPORT);
+    expect(await call(EXPORT)).toEqual({ status: 200, json: { ok: true, exported: false, reason: 'done' } });
+    expect(google.calls.filter((c) => c.url.endsWith('/exercise/dataPoints'))).toHaveLength(1);
+  });
+
+  it("doesn't try without the permission: the athlete needs to reconnect", async () => {
+    fake.tables.health_links = [{ ...LINKED, scopes: 'openid' }];
+    expect(await call(EXPORT)).toEqual({ status: 200, json: { ok: true, exported: false, reason: 'scope' } });
+    expect(google.calls).toEqual([]);
+  });
+
+  it('notes what Google answered when it refuses, and can try again later', async () => {
+    google.answer = (url) => (url.includes('/exercise/dataPoints') ? { status: 400, body: { error: { message: 'bad exerciseEvents' } } } : googleData(url));
+    expect(await call(EXPORT)).toEqual({ status: 200, json: { ok: true, exported: false, reason: 'failed' } });
+    expect(String((fake.tables.health_links[0].debug as Record<string, unknown>).exportError)).toContain('bad exerciseEvents');
+    expect(fake.tables.workout_exports ?? []).toEqual([]);
+  });
+
+  it('keeps which workouts were saved after a disconnect, so a reconnect does not save them twice', async () => {
+    await call(EXPORT);
+    await call({ action: 'disconnect' });
+    expect(fake.tables.workout_exports).toHaveLength(1);
+  });
+
+  it('a workout without a timeline is all active time', () => {
+    expect(hg.exerciseBody({ start: START, end: START + 60_000, timeline: undefined }).exercise.activeDuration).toBe('60s');
   });
 });

@@ -2,7 +2,8 @@
 // numbers (sleep with stages, resting heart rate, heart rate, HRV, steps, calories) into health_days.
 //
 // POST with the athlete's session (supabase.functions.invoke sends it):
-//   { action: 'status' }                       -> { configured, connected, lastSync, error }
+//   { action: 'status' }                       -> { configured, connected, lastSync, error, canWrite }
+//      canWrite = the athlete allowed SadBarz to save workouts in Google Health (connected after that was added)
 //   { action: 'start', redirect }              -> { url }   Google's sign-in page; Google sends the athlete back to
 //                                                 redirect with ?code=...&state=...
 //   { action: 'finish', code, state, redirect, today } -> { ok, days }   keeps the link and syncs the last 30 days
@@ -15,6 +16,9 @@
 //      one workout's heart rate, from start to end (epoch ms), lined up with its timeline (the app's marks of each
 //      block, set and rest) and saved in workout_heart. pending = Google has no heart rate for it yet (the watch
 //      hasn't synced): nothing is saved, ask again later. samples = [seconds from start, bpm] every 5 seconds.
+//   { action: 'export', workoutId, start, end, timeline?, utcOffsetMin? } -> { ok, exported, reason? }
+//      saves a finished workout in Google Health as a Calisthenics session, once (workout_exports keeps which).
+//      reason: 'done' (saved before), 'scope' (connected before SadBarz could write: reconnect), 'failed'.
 //   { action: 'disconnect' }                   -> { ok }   forgets the link and the synced numbers
 //   errors: 401 auth, 400 bad request, 409 'reconnect' (Google took the access back), 500 'failed' / 'config'
 //
@@ -25,10 +29,13 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 const API = 'https://health.googleapis.com/v4/users/me/dataTypes';
+const WRITE_SCOPE = 'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.writeonly';
 const SCOPES = [
   'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
   'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
   'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
+  // to save each SadBarz workout in Google Health (a copy of the training there too)
+  WRITE_SCOPE,
 ];
 const FIRST_DAYS = 30; // synced when the athlete connects
 const MAX_DAYS = 90; // the most one sync reaches back
@@ -583,6 +590,53 @@ async function workoutHeart(userId: string, refresh: string, w: { id: string; st
   return { ok: true, pending: false, samples: series, summary, calories };
 }
 
+// ---------- Saving a workout in Google Health ----------
+
+/** A SadBarz workout as a Google Health exercise session: Calisthenics, with its pauses (from the timeline). */
+export function exerciseBody(w: { start: number; end: number; timeline: unknown }, utcOffsetMin = 0) {
+  const durationSec = Math.round((w.end - w.start) / 1000);
+  const pauses = spansOf(w.timeline, durationSec).filter((p) => p.k === 'pause');
+  const paused = pauses.reduce((a, p) => a + (p.end - p.t), 0);
+  const offset = `${Math.round(utcOffsetMin * 60)}s`;
+  const at = (sec: number) => new Date(w.start + Math.round(sec * 1000)).toISOString();
+  const event = (sec: number, type: string) => ({ eventTime: at(sec), eventUtcOffset: offset, exerciseEventType: type });
+  return {
+    dataSource: { recordingMethod: 'ACTIVELY_MEASURED', platform: 'GOOGLE_WEB_API' },
+    exercise: {
+      interval: { startTime: at(0), startUtcOffset: offset, endTime: at(durationSec), endUtcOffset: offset },
+      exerciseType: 'CALISTHENICS',
+      activeDuration: `${Math.max(0, Math.round(durationSec - paused))}s`,
+      exerciseEvents: [event(0, 'START'), ...pauses.flatMap((p) => [event(p.t, 'PAUSE'), event(p.end, 'RESUME')]), event(durationSec, 'STOP')],
+    },
+  };
+}
+
+async function exportWorkout(
+  userId: string,
+  link: { refresh_token: string; scopes?: string | null },
+  w: { id: string; start: number; end: number; timeline: unknown; utcOffsetMin: number },
+): Promise<{ ok: true; exported: boolean; reason?: 'done' | 'scope' | 'failed' }> {
+  const { data: done } = await db.from('workout_exports').select('workout_id').eq('user_id', userId).eq('workout_id', w.id).maybeSingle();
+  if (done) return { ok: true, exported: false, reason: 'done' };
+  if (!String(link.scopes ?? '').includes(WRITE_SCOPE)) return { ok: true, exported: false, reason: 'scope' };
+  const { access_token } = await token({ grant_type: 'refresh_token', refresh_token: link.refresh_token });
+  let saved: Record<string, unknown>;
+  try {
+    saved = await call(String(access_token), 'exercise/dataPoints', { body: exerciseBody(w, w.utcOffsetMin) });
+  } catch (e) {
+    if (e instanceof Reconnect) throw e;
+    // kept to see what Google didn't like
+    const { data: l } = await db.from('health_links').select('debug').eq('user_id', userId).maybeSingle();
+    await db.from('health_links').update({ debug: { ...((l?.debug as Record<string, unknown>) ?? {}), exportError: String((e as Error).message ?? e).slice(0, 500) } }).eq('user_id', userId);
+    return { ok: true, exported: false, reason: 'failed' };
+  }
+  await db.from('workout_exports').upsert(
+    { user_id: userId, workout_id: w.id, google_name: typeof saved.name === 'string' ? saved.name : null, exported_at: new Date().toISOString() },
+    { onConflict: 'user_id,workout_id' },
+  );
+  return { ok: true, exported: true };
+}
+
 // ---------- The request ----------
 
 Deno.serve(async (req) => {
@@ -611,6 +665,7 @@ Deno.serve(async (req) => {
           connected: !!link?.refresh_token,
           lastSync: link?.last_sync_at ?? null,
           error: link?.refresh_token ? (link.last_error ?? null) : null,
+          canWrite: !!link?.refresh_token && String(link.scopes ?? '').includes(WRITE_SCOPE),
         });
 
       case 'start': {
@@ -677,13 +732,19 @@ Deno.serve(async (req) => {
         return json(await dayDetail(user.id, link.refresh_token, body.day, start, end));
       }
 
-      case 'workout': {
+      case 'workout':
+      case 'export': {
         if (!configured) return json({ error: 'config' }, 500);
         if (!link?.refresh_token) return json({ error: 'reconnect' }, 409);
         const id = typeof body.workoutId === 'string' ? body.workoutId : '';
         const start = Number(body.start), end = Number(body.end);
         if (!/^[\w-]{1,64}$/.test(id) || !Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > MAX_WORKOUT_MS || end > Date.now() + 60_000) {
           return json({ error: 'range' }, 400);
+        }
+        if (body.action === 'export') {
+          const offset = Number(body.utcOffsetMin);
+          const utcOffsetMin = Number.isFinite(offset) && Math.abs(offset) <= 14 * 60 ? Math.round(offset) : 0;
+          return json(await exportWorkout(user.id, link, { id, start, end, timeline: body.timeline, utcOffsetMin }));
         }
         const age = Number(body.age);
         return json(await workoutHeart(user.id, link.refresh_token, { id, start, end, timeline: body.timeline, age: Number.isFinite(age) ? age : undefined }));
@@ -696,6 +757,7 @@ Deno.serve(async (req) => {
         await db.from('health_links').delete().eq('user_id', user.id);
         await db.from('health_days').delete().eq('user_id', user.id).eq('source', 'google');
         await db.from('workout_heart').delete().eq('user_id', user.id);
+        // workout_exports stays: it only says which workouts are already in Google, so a reconnect doesn't save them twice
         return json({ ok: true });
       }
 

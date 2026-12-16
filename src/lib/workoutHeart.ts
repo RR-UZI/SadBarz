@@ -136,3 +136,20 @@ function previewHeart(w: Workout, age = 30): WorkoutHeart | null {
     },
   };
 }
+
+/**
+ * Saves a finished workout in Google Health as a Calisthenics session (once; the server keeps which).
+ * Quietly does nothing without a server, a connected watch or Pro.
+ */
+export async function exportToGoogle(w: Workout): Promise<boolean> {
+  if (!supabase) return false;
+  const r = await fn({
+    action: 'export',
+    workoutId: w.id,
+    start: w.startedAt,
+    end: w.finishedAt,
+    timeline: w.timeline ?? [],
+    utcOffsetMin: -new Date(w.startedAt).getTimezoneOffset(),
+  }).catch(() => null);
+  return !!r?.exported;
+}

@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { useT } from '../i18n';
 import { spans } from '../lib/timeline';
 import { clock } from '../lib/util';
-import { fetchHeart, heartColumns, savedHeart, type WorkoutHeart, zoneOf } from '../lib/workoutHeart';
+import { exportToGoogle, fetchHeart, heartColumns, savedHeart, type WorkoutHeart, zoneOf } from '../lib/workoutHeart';
 import { useAuth } from '../store/Auth';
 import { colors, radius, space } from '../theme';
 import type { Workout } from '../types';
@@ -60,7 +60,10 @@ export function WorkoutHeartCard({ workout: w }: { workout: Workout }) {
   );
 
   useEffect(() => {
-    if (pro) load(false);
+    if (!pro) return;
+    load(false);
+    // in case saving it in Google Health didn't go through when it was finished (the server saves it once)
+    exportToGoogle(w);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pro, w.id]);
 
