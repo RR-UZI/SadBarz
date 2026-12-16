@@ -285,7 +285,7 @@ interface HeartSummary {
   coverage: number;
   maxHr: number;
   zones: number[];
-  peak: { b?: number; n?: number };
+  peak: { t?: number; k?: string; b?: number; n?: number };
   blocks: { b: number; avg: number; max: number }[];
   rests: { b?: number; n?: number; from: number; at60: number | null; drop: number | null }[];
 }
@@ -299,14 +299,19 @@ export function heartText(s: HeartSummary, blocks: { title?: string; format: str
     return n != null ? `${title} ${bl.format === 'sets' ? 'set' : 'round'} ${n}` : title;
   };
   const min = (sec: number) => Math.round(sec / 60);
+  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  // A workout saved before set and rest times were kept has no part for its peak: say when it was instead.
+  const timed = s.peak?.k != null || s.peak?.b != null;
+  const peak = timed ? ` (peak: ${where(s.peak?.b, s.peak?.n)})` : s.peak?.t != null ? ` (peak at minute ${clock(s.peak.t)})` : '';
   const parts = [
-    `avg ${s.avg}, max ${s.max} bpm (peak: ${where(s.peak?.b, s.peak?.n)})`,
+    `avg ${s.avg}, max ${s.max} bpm${peak}`,
     `minutes in zones of max HR ${s.maxHr}: ${s.zones.map((z, i) => `Z${i + 1} ${min(z)}`).join(', ')}`,
   ];
   if (s.blocks?.length) parts.push(`work heart rate: ${s.blocks.map((b) => `${where(b.b)} avg ${b.avg} max ${b.max}`).join(', ')}`);
   const rests = (s.rests ?? []).filter((r) => r.drop != null).slice(0, 12);
   if (rests.length) parts.push(`drop 1 min into each rest: ${rests.map((r) => `after ${where(r.b, r.n)} ${r.from}->${r.at60} (-${r.drop})`).join(', ')}`);
   if (calories) parts.push(`${calories} kcal`);
+  if (!timed && !s.blocks?.length && !s.rests?.length) parts.push('set and rest times were not saved for this workout, so there is no heart rate per set or rest');
   if (s.coverage < 0.8) parts.push(`the watch had heart rate for only ${Math.round(s.coverage * 100)}% of it`);
   return parts.join('; ');
 }
