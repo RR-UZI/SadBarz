@@ -1,4 +1,5 @@
 // Core data shapes for SadBarz. Everything the app saves is built from these.
+import type { Mark } from './lib/timeline';
 
 export type ExerciseKind = 'reps' | 'hold' | 'distance' | 'calories';
 
@@ -140,6 +141,8 @@ export interface Workout {
   finishedAt: number;
   blocks: BlockLog[];
   note?: string;
+  /** When each block, set and rest happened (lib/timeline), to line the heart rate up with them. */
+  timeline?: Mark[];
 }
 
 export type Language = 'es' | 'en';
