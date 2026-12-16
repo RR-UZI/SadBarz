@@ -11,6 +11,7 @@ import { clock } from '../lib/util';
 import { useApp } from '../store/AppStore';
 import { colors, radius, space } from '../theme';
 import type { RunState } from '../lib/activeWorkout';
+import type { Seg } from '../lib/timeline';
 import type { AmrapScore, Block, BlockItem, ForTimeScore, Settings } from '../types';
 import { Button, NumberField, Row, Txt } from './ui';
 
@@ -19,8 +20,9 @@ type Props = {
   onFinish: (durationSec: number, score?: AmrapScore, forTime?: ForTimeScore) => void;
   // A block picked up where it was left: it opens paused at that point, without the start sounds.
   resume?: RunState;
-  // Called with the runner's position on every render, so the workout can be saved as it goes.
-  report?: (s: RunState) => void;
+  // Called with the runner's position on every render, so the workout can be saved as it goes,
+  // and with the part of the block the athlete is in (lead-in, work, rest, pause), for the workout's timeline.
+  report?: (s: RunState, seg: Seg) => void;
 };
 
 // The lead-in counts down silently and beeps only on its last seconds (3, 2, 1).
@@ -36,10 +38,19 @@ export function BlockRunner(props: Props) {
 
 // ---------- shared pieces ----------
 
-function useReport(report: Props['report'], state: RunState) {
+function useReport(report: Props['report'], state: RunState, seg: Seg) {
   useEffect(() => {
-    report?.(state);
+    report?.(state, seg);
   });
+}
+
+// The part of a stopwatch block (circuit, AMRAP, for time) the athlete is in. `ended`: the block's clock
+// stopped at its end (time cap, finished) and the athlete is only entering the result, so it counts as rest.
+function clockSeg(running: boolean, ms: number, leadInSec: number, resting: boolean, n: number, ended = false): Seg {
+  if (ended) return { k: 'rest' };
+  if (!running) return { k: 'pause' };
+  if (ms / 1000 < leadInSec) return { k: 'leadin' };
+  return { k: resting ? 'rest' : 'work', n };
 }
 
 // A value saved with the runner's position, or `fallback` for a fresh start.
@@ -162,7 +173,7 @@ function TimedRunner({ block, onFinish, resume, report }: Props) {
   const lastIdx = useRef(resume ? idx : -1);
   const lastTick = useRef('');
   const done = useRef(false);
-  useReport(report, { ms: c.elapsedMs });
+  useReport(report, { ms: c.elapsedMs }, !c.running ? { k: 'pause' } : seg.kind === 'leadin' ? { k: 'leadin' } : { k: seg.kind, n: seg.round });
 
   useEffect(() => {
     unlockAudio();
@@ -270,7 +281,7 @@ function SetsRunner({ block, onFinish, resume, report }: Props) {
   const total = useClock(500, resumed(resume, 'total', 0)); // whole block
   const lastTick = useRef('');
   const startedCue = useRef(!!resume && mode !== 'leadin');
-  useReport(report, { ms: phase.elapsedMs, total: total.elapsedMs, i, mode, restDur, doneMs });
+  useReport(report, { ms: phase.elapsedMs, total: total.elapsedMs, i, mode, restDur, doneMs }, !phase.running ? { k: 'pause' } : mode === 'leadin' ? { k: 'leadin' } : { k: mode, n: i + 1 });
 
   useEffect(() => {
     unlockAudio();
@@ -467,7 +478,7 @@ function CircuitRunner({ block, onFinish, resume, report }: Props) {
   const [phaseStart, setPhaseStart] = useState(() => resumed(resume, 'phaseStart', 0));
   const lastTick = useRef('');
   const started = useRef(!!resume && resume.ms / 1000 >= settings.leadInSec);
-  useReport(report, { ms: c.elapsedMs, round, roundTimes, roundStart, phase, phaseStart });
+  useReport(report, { ms: c.elapsedMs, round, roundTimes, roundStart, phase, phaseStart }, clockSeg(c.running, c.elapsedMs, settings.leadInSec, phase !== 'work', round));
 
   useEffect(() => {
     unlockAudio();
@@ -633,7 +644,7 @@ function AmrapRunner({ block, onFinish, resume, report }: Props) {
   const [extraReps, setExtraReps] = useState(() => resumed(resume, 'extraReps', 0));
   const lastTick = useRef('');
   const started = useRef(!!resume && resume.ms / 1000 >= settings.leadInSec);
-  useReport(report, { ms: c.elapsedMs, splits, over, extraReps });
+  useReport(report, { ms: c.elapsedMs, splits, over, extraReps }, clockSeg(c.running, c.elapsedMs, settings.leadInSec, false, splits.length + 1, over));
 
   useEffect(() => {
     unlockAudio();
@@ -761,7 +772,7 @@ function ForTimeRunner({ block, onFinish, resume, report }: Props) {
   const [reps, setReps] = useState(() => resumed(resume, 'reps', 0));
   const lastTick = useRef('');
   const started = useRef(!!resume && resume.ms / 1000 >= settings.leadInSec);
-  useReport(report, { ms: c.elapsedMs, splits, result, reps });
+  useReport(report, { ms: c.elapsedMs, splits, result, reps }, clockSeg(c.running, c.elapsedMs, settings.leadInSec, false, splits.length + 1, result != null));
 
   useEffect(() => {
     unlockAudio();

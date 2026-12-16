@@ -3,6 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 
+import type { Mark } from './timeline';
 import type { AmrapScore, BlockLog, ForTimeScore, LogEntry, Routine } from '../types';
 
 const KEY = 'sadbarz:active-workout';
@@ -29,6 +30,7 @@ export interface ActiveWorkout {
   score?: AmrapScore;
   forTime?: ForTimeScore;
   run?: RunState;
+  timeline?: Mark[];
   startedAt: number;
   savedAt: number;
 }

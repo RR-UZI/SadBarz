@@ -16,6 +16,7 @@ import { type ActiveWorkout, clearActiveWorkout, type RunState, saveActiveWorkou
 import { defaultEntries, flattenSets, forTimeText, totalReps } from '../lib/blocks';
 import { confirm } from '../lib/confirm';
 import { sounds, unlockAudio } from '../lib/sound';
+import { type Mark, nextMarks, type Seg } from '../lib/timeline';
 import { clock, uid } from '../lib/util';
 import { useNav } from '../navigation';
 import { useApp } from '../store/AppStore';
@@ -122,6 +123,12 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
   const resumeRun = useRef<{ run: number; state: RunState } | null>(
     resume?.phase.kind === 'running' && resume.run ? { run: RESUMED_RUN, state: resume.run } : null,
   );
+  // When each block, set and rest happened (see lib/timeline). Picked up after the app was closed, that gap
+  // is marked idle from when the workout was last saved.
+  const marks = useRef<Mark[]>(resume ? nextMarks(resume.timeline ?? [], resume.startedAt, resume.savedAt, { k: 'idle' }) : []);
+  const mark = (seg: Seg, b?: number) => {
+    marks.current = nextMarks(marks.current, startedAt.current, Date.now(), seg, b);
+  };
   // A block being edited mid-workout: the block as it was, and the draft.
   const [editing, setEditing] = useState<{ before: Block; draft: Block } | null>(null);
   const [alsoRoutine, setAlsoRoutine] = useState(false);
@@ -164,6 +171,7 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
       score,
       forTime,
       run: phase.kind === 'running' ? run.current : undefined,
+      timeline: marks.current,
       startedAt: startedAt.current,
       savedAt: Date.now(),
     };
@@ -179,6 +187,12 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
     clearActiveWorkout();
   };
   useEffect(() => save.current(), [index, phase, logs, entries, score, forTime]);
+  // Outside a running block (its runner reports its own parts): the rest between blocks, or idle.
+  const breakPaused = rest?.endsAt == null;
+  useEffect(() => {
+    if (phase.kind === 'running') return;
+    mark(phase.kind === 'break' && rest ? { k: breakPaused ? 'pause' : 'rest' } : { k: 'idle' });
+  });
   useEffect(() => {
     // the running clock moves without a re-render here, so save it every few seconds, and when the page goes away
     const id = setInterval(() => save.current(), 2000);
@@ -321,6 +335,7 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
       finishedAt: Date.now(),
       blocks: finalLogs,
     };
+    if (marks.current.length > 0) w.timeline = marks.current;
     saveWorkout(w);
     nav.reset('history');
   };
@@ -427,8 +442,10 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
           key={phase.run}
           block={block}
           resume={resumeRun.current?.run === phase.run ? resumeRun.current.state : undefined}
-          report={(s) => {
+          report={(s, seg) => {
             run.current = s;
+            // the block becomes the next log, whether it ends up done or skipped
+            mark(seg, logs.length);
           }}
           onFinish={(durationSec, amrap, ft) => {
             setEntries(defaultEntries(block, amrap?.rounds ?? (ft && ft.timeSec == null ? ft.rounds : undefined)));
