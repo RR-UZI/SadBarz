@@ -91,6 +91,8 @@ export function WorkoutHeartCard({ workout: w }: { workout: Workout }) {
   const height = (bpm: number) => Math.max(3, ((bpm - lo) / Math.max(1, s.max - lo)) * H);
   const work = spans(w.timeline, total).filter((p) => p.k === 'work');
   const zoneTotal = s.zones.reduce((a, b) => a + b, 0);
+  // Workouts from before SadBarz saved when each set and rest happened: no sets or rests to line up with.
+  const timed = (w.timeline?.length ?? 0) > 0;
 
   return (
     <Card>
@@ -148,7 +150,9 @@ export function WorkoutHeartCard({ workout: w }: { workout: Workout }) {
       </Row>
 
       <Txt variant="small" style={{ marginTop: space.md }}>
-        {t('heart.peak', { bpm: s.peak.bpm, where: whereText(t, w, s.peak.b, s.peak.n) })}
+        {timed
+          ? t('heart.peak', { bpm: s.peak.bpm, where: whereText(t, w, s.peak.b, s.peak.n) })
+          : t('heart.peakAt', { bpm: s.peak.bpm, at: clock(s.peak.t) })}
       </Txt>
       {s.coverage < 0.8 ? (
         <Txt variant="small" color={colors.warn} style={{ marginTop: space.xs }}>
@@ -208,7 +212,7 @@ export function WorkoutHeartCard({ workout: w }: { workout: Workout }) {
         </View>
       ) : (
         <Txt variant="small" color={colors.muted} style={{ marginTop: space.sm }}>
-          {t('heart.noRecovery')}
+          {t(timed ? 'heart.noRecovery' : 'heart.noTimeline')}
         </Txt>
       )}
     </Card>
