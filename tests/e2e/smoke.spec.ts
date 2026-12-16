@@ -31,6 +31,11 @@ function workouts() {
       totalBlocks: 1,
       startedAt: start,
       finishedAt: start + 50 * 60_000,
+      // 4 sets of 2 minutes with 90 s rests, then the rest of the session
+      timeline: [0, 1, 2, 3].flatMap((n) => [
+        { t: n * 210, k: 'work', b: 0, n: n + 1 },
+        { t: n * 210 + 120, k: 'rest', b: 0, n: n + 1 },
+      ]),
       blocks: [
         {
           blockId: 'b1',
@@ -49,15 +54,16 @@ function workouts() {
 }
 
 /** Signs in a preview athlete (Pro or Free) with the app in `language`. */
-async function signIn(page: Page, opts: { plan: 'pro' | 'free'; language: 'en' | 'es'; extra?: Record<string, string> }) {
+async function signIn(page: Page, opts: { plan: 'pro' | 'free'; language: 'en' | 'es'; extra?: Record<string, string>; data?: Record<string, unknown> }) {
   await page.goto('/');
-  await page.evaluate(({ plan, language, profile, workouts, extra }) => {
+  await page.evaluate(({ plan, language, profile, workouts, extra, data }) => {
     localStorage.clear();
     localStorage.setItem('sadbarz:preview-accounts', JSON.stringify({ 'athlete@example.com': { id: 'u1', name: 'Alex', hash: 'x', plan, profile } }));
     localStorage.setItem('sadbarz:preview-session', 'athlete@example.com');
-    localStorage.setItem('sadbarz:v1:u1', JSON.stringify({ settings: { language }, workouts }));
+    const settings = { language, ...((data?.settings as object) ?? {}) };
+    localStorage.setItem('sadbarz:v1:u1', JSON.stringify({ workouts, ...data, settings }));
     for (const [k, v] of Object.entries(extra ?? {})) localStorage.setItem(k, v);
-  }, { ...opts, profile: PROFILE, workouts: workouts() });
+  }, { ...opts, data: opts.data ?? {}, profile: PROFILE, workouts: workouts() });
   await page.reload();
 }
 
@@ -193,5 +199,98 @@ test("a coach plan written in Spanish reads in English when the app is in Englis
   await tab(page, 'Routines').click();
   await expect(page.getByText(/Weighted strength/).first()).toBeVisible();
   await expect(page.getByText(/Fuerza con lastre/)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a workout saves when each set and rest happened', async ({ page }) => {
+  const errors = watchErrors(page);
+  // One block of 2 sets with a 2 second rest, and no get-ready countdown, so it runs in a few seconds.
+  const routine = {
+    id: 'r1',
+    name: 'Timeline test',
+    blocks: [{ id: 'b1', title: 'Pull', format: 'sets', items: [], rows: [{ id: 'row1', sets: 2, restSec: 2, items: [{ id: 'i1', exerciseId: 'ex_pull', reps: 5 }] }], intervalSec: 60, rounds: 1, perRound: 'all', workSec: 20, restSec: 10 }],
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  await signIn(page, { plan: 'pro', language: 'en', data: { routines: [routine], settings: { leadInSec: 0, autoStartNext: false } } });
+
+  await tab(page, 'Routines').click();
+  await page.getByText('Timeline test').first().click();
+  await page.getByText('Start workout', { exact: true }).click();
+  // Each part lasts a moment, like a real one: parts under half a second are dropped as flickers.
+  const moment = () => page.waitForTimeout(800);
+  await moment();
+  await page.getByText('▶ Start', { exact: true }).click();
+  await moment();
+  await page.getByText('Set done', { exact: true }).click();
+  await expect(page.getByText('Set done', { exact: true })).toBeVisible({ timeout: 6000 }); // the rest ends, set 2
+  await moment();
+  await page.getByText('Set done', { exact: true }).click();
+  await moment();
+  await page.getByText('✓ Done', { exact: true }).click();
+  await page.getByText('Save workout', { exact: true }).click();
+  await expect(tab(page, 'History')).toBeVisible();
+
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sadbarz:v1:u1')!).workouts.find((w: { routineName: string }) => w.routineName === 'Timeline test'));
+  const parts = saved.timeline.map((m: { k: string; b?: number; n?: number }) => [m.k, m.b, m.n]);
+  expect(parts).toEqual([
+    ['idle', undefined, undefined],
+    ['work', 0, 1],
+    ['rest', 0, 1],
+    ['work', 0, 2],
+    ['idle', undefined, undefined],
+  ]);
+  const times = saved.timeline.map((m: { t: number }) => m.t);
+  expect(times).toEqual([...times].sort((a, b) => a - b));
+  expect(times[3] - times[2]).toBeGreaterThanOrEqual(1.9); // the 2 second rest
+  expect(errors).toEqual([]);
+});
+
+test("Pro: a workout's page shows its heart rate, lined up with the sets and rests", async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page, { plan: 'pro', language: 'en' });
+  await tab(page, 'History').click();
+  await page.getByText('Lunes · Fuerza').first().click();
+  await expect(page.getByText('♥ Heart rate')).toBeVisible();
+  await expect(page.getByText(/^Peak: \d+ bpm in Fuerza, set \d$/)).toBeVisible();
+  await expect(page.getByText('Time in each zone')).toBeVisible();
+  // one recovery row per rest, and the trend from the first to the last
+  await expect(page.getByText(/^Fuerza, set [1-4]$/)).toHaveCount(4);
+  await expect(page.getByText(/^First rest −\d+ bpm, last −\d+ bpm$/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Spanish: the heart rate reads in Spanish, and Free athletes do not get it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page, { plan: 'pro', language: 'es' });
+  await tab(page, 'Historial').click();
+  await page.getByText('Lunes · Fuerza').first().click();
+  await expect(page.getByText('♥ Frecuencia cardiaca')).toBeVisible();
+  await expect(page.getByText(/^Pico: \d+ lpm en Fuerza, serie \d$/)).toBeVisible();
+
+  await signIn(page, { plan: 'free', language: 'es' });
+  await tab(page, 'Historial').click();
+  await page.getByText('Lunes · Fuerza').first().click();
+  await expect(page.getByText('Eliminar', { exact: true })).toBeVisible();
+  await expect(page.getByText('♥ Frecuencia cardiaca')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('an older workout without set and rest times shows its peak by the clock', async ({ page }) => {
+  const errors = watchErrors(page);
+  const start = Date.now() - 86_400_000;
+  const old = {
+    id: 'old1',
+    routineName: 'Sin tiempos',
+    totalBlocks: 1,
+    startedAt: start,
+    finishedAt: start + 30 * 60_000,
+    blocks: [{ blockId: 'b1', title: 'Fuerza', format: 'sets', status: 'done', durationSec: 900, entries: [] }],
+  };
+  await signIn(page, { plan: 'pro', language: 'en', data: { workouts: [old] } });
+  await tab(page, 'History').click();
+  await page.getByText('Sin tiempos').first().click();
+  await expect(page.getByText(/^Peak: \d+ bpm at \d+:\d\d$/)).toBeVisible();
+  await expect(page.getByText(/from before SadBarz saved when each set and rest happened/)).toBeVisible();
   expect(errors).toEqual([]);
 });

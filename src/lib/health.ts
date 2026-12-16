@@ -25,6 +25,8 @@ export interface HealthDay {
 
 export interface HealthLink {
   configured: boolean;
+  /** SadBarz may save workouts in Google Health (connected after that was added; else reconnect). */
+  canWrite?: boolean;
   connected: boolean;
   lastSync: string | null;
   error: string | null;
@@ -93,7 +95,8 @@ const previewLinked = async () => (await AsyncStorage.getItem(PREVIEW_LINK).catc
 
 // ---------- Google Health ----------
 
-async function fn(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+/** A call to the health-google function (throws 'preview' without a server). */
+export async function fn(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!supabase) throw new Error('preview');
   const { data, error } = await supabase.functions.invoke('health-google', { body: { today: localDay(), ...body } });
   if (error) {
@@ -107,12 +110,12 @@ async function fn(body: Record<string, unknown>): Promise<Record<string, unknown
 export async function healthLink(): Promise<HealthLink> {
   if (!supabase) {
     const linked = await previewLinked();
-    return { configured: true, connected: linked, lastSync: linked ? new Date(Date.now() - 2 * 3600_000).toISOString() : null, error: null };
+    return { configured: true, connected: linked, lastSync: linked ? new Date(Date.now() - 2 * 3600_000).toISOString() : null, error: null, canWrite: linked };
   }
   const r = await fn({ action: 'status' }).catch(() => null);
   // No function yet (not deployed) reads as "not set up".
   if (!r) return { configured: false, connected: false, lastSync: null, error: null };
-  return { configured: !!r.configured, connected: !!r.connected, lastSync: (r.lastSync as string) ?? null, error: (r.error as string) ?? null };
+  return { configured: !!r.configured, connected: !!r.connected, lastSync: (r.lastSync as string) ?? null, error: (r.error as string) ?? null, canWrite: !!r.canWrite };
 }
 
 const redirectUri = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}/` : 'https://sadbarz.com/');

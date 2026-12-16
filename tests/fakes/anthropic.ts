@@ -2,7 +2,8 @@
 // `claude.calls` keeps every request so a test can check what the function asked.
 
 type Params = Record<string, unknown>;
-type Message = { model: string; usage: Record<string, number>; stop_reason: string | null; content: { type: string; text?: string }[] };
+type Block = { type: string; text?: string; id?: string; name?: string; input?: unknown };
+type Message = { model: string; usage: Record<string, number>; stop_reason: string | null; content: Block[] };
 
 export const claude = {
   calls: [] as Params[],
@@ -24,8 +25,19 @@ export function textMessage(text: string, stop_reason = 'end_turn'): Message {
   return { model: 'fake', usage: { input_tokens: 10, output_tokens: 10 }, stop_reason, content: [{ type: 'text', text }] };
 }
 
+/** An answer with text (optional) and tool calls, the way the API returns it. */
+export function toolMessage(text: string, calls: { name: string; input: unknown }[]): Message {
+  return {
+    model: 'fake',
+    usage: { input_tokens: 10, output_tokens: 10 },
+    stop_reason: 'tool_use',
+    content: [...(text ? [{ type: 'text', text }] : []), ...calls.map((c, i) => ({ type: 'tool_use', id: `toolu_${i + 1}`, name: c.name, input: c.input }))],
+  };
+}
+
 async function ask(params: Params) {
-  claude.calls.push(params);
+  // A copy: a function may keep adding to the same messages array after the call.
+  claude.calls.push(structuredClone(params));
   return claude.answer(params);
 }
 
