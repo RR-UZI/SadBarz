@@ -541,7 +541,8 @@ Deno.serve(async (req) => {
     } else reply = text || (body.language === 'en' ? 'Here is the change I propose for your plan:' : 'Este es el cambio que te propongo para tu plan:');
   } catch (e) {
     console.error('coach-chat', user.id, e);
-    return json({ error: 'failed', detail: String(e instanceof Error ? e.message : e).slice(0, 300) }, 500);
+    // Why it failed (an expired key, no credits) is for the admin only; athletes just see that the coach couldn't answer.
+    return json({ error: 'failed', ...(isAdmin ? { detail: String(e instanceof Error ? e.message : e).slice(0, 300) } : {}) }, 500);
   }
 
   // Saved together, so a failed answer doesn't leave a question without its reply.
@@ -699,6 +700,6 @@ async function checkIn(userId: string, name: string | undefined, profile: Record
   } catch (e) {
     console.error('coach-chat check-in', userId, e);
     await db.from('coach_notes').update({ learning_at: null }).eq('user_id', userId);
-    return json({ error: 'failed', detail: String(e instanceof Error ? e.message : e).slice(0, 300) }, 500);
+    return json({ error: 'failed' }, 500); // the reason is in the function's logs
   }
 }

@@ -644,7 +644,10 @@ Deno.serve(async (req) => {
     .insert({ user_id: user.id, status: 'writing', weeks, start_date: startDate, input, model: MODEL })
     .select('id')
     .single();
-  if (insertError || !created) return json({ error: 'save', detail: insertError?.message }, 500);
+  if (insertError || !created) {
+    console.error('coach-plan save', user.id, insertError?.message);
+    return json({ error: 'save', ...(isAdmin ? { detail: insertError?.message } : {}) }, 500);
+  }
 
   // Mark the chat proposal as sent, so the chat shows it (and the coach knows) from now on.
   const messageId = Number(body.messageId);
