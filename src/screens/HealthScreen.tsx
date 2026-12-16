@@ -395,6 +395,14 @@ function ConnectCard({
           </View>
           <Button label={t('health.sync')} size="sm" variant="secondary" disabled={!!busy} onPress={onSync} />
         </Row>
+        {link.canWrite === false ? (
+          <View style={{ marginTop: space.md, gap: space.sm }}>
+            <Txt variant="small" color={colors.warn}>
+              {t('health.reconnectWrite')}
+            </Txt>
+            <Button label={busy === 'connect' ? t('health.connecting') : t('health.reconnect')} size="sm" disabled={!!busy} style={{ alignSelf: 'flex-start' }} onPress={onConnect} />
+          </View>
+        ) : null}
         <Button label={t('health.disconnect')} size="sm" variant="ghost" style={{ marginTop: space.sm, alignSelf: 'flex-start' }} onPress={onDisconnect} />
       </Card>
     );

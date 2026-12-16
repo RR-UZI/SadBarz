@@ -17,6 +17,7 @@ import { defaultEntries, flattenSets, forTimeText, totalReps } from '../lib/bloc
 import { confirm } from '../lib/confirm';
 import { sounds, unlockAudio } from '../lib/sound';
 import { type Mark, nextMarks, type Seg } from '../lib/timeline';
+import { exportToGoogle } from '../lib/workoutHeart';
 import { clock, uid } from '../lib/util';
 import { useNav } from '../navigation';
 import { useApp } from '../store/AppStore';
@@ -337,6 +338,8 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
     };
     if (marks.current.length > 0) w.timeline = marks.current;
     saveWorkout(w);
+    // Pro with a watch: a copy in Google Health too, as a Calisthenics session (in the background).
+    if (user?.plan === 'pro') exportToGoogle(w);
     nav.reset('history');
   };
 

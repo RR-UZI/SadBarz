@@ -898,8 +898,8 @@ export const en: Record<StringKey, string> = {
   'health.promo3': 'How ready you are to train today, against your own average',
   'health.title': 'Health',
   'health.connectTitle': 'Connect your watch',
-  'health.connectBody': 'Connect Google Health and SadBarz reads your sleep, heart rate, HRV, steps and calories every day. Works with Fitbit and Pixel Watch (you need the Google Health app on your phone).',
-  'health.connectPrivacy': 'We only read this data for your Health tab and so your coach can adjust your training. You can disconnect anytime and it gets deleted.',
+  'health.connectBody': 'Connect Google Health and SadBarz reads your sleep, heart rate, HRV, steps and calories every day, and saves your SadBarz workouts there as Calisthenics. Works with Fitbit and Pixel Watch (you need the Google Health app on your phone).',
+  'health.connectPrivacy': 'We only use this data for your Health tab and so your coach can adjust your training. You can disconnect anytime and it gets deleted.',
   'health.soon': 'Soon you will be able to connect your Fitbit or Pixel Watch and see your sleep, heart rate, HRV, steps and calories here.',
   'health.connect': 'Connect Google Health',
   'health.connecting': 'Connecting…',
@@ -1011,4 +1011,6 @@ export const en: Record<StringKey, string> = {
   'heart.connect': 'Connect your watch in Health to see your heart rate in each workout.',
   'heart.failed': "Couldn't get the heart rate. Try again in a moment.",
   'heart.partial': 'Your watch only has heart rate for {pct}% of this workout.',
+  'health.reconnectWrite': 'Reconnect Google so SadBarz also saves your workouts in Google Health, as Calisthenics.',
+  'health.reconnect': 'Reconnect',
 };

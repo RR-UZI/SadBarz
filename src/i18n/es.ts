@@ -897,8 +897,8 @@ export const es = {
   'health.promo3': 'Cómo llegas a entrenar hoy, según tu propio promedio',
   'health.title': 'Salud',
   'health.connectTitle': 'Conecta tu reloj',
-  'health.connectBody': 'Conecta Google Health y SadBarz lee tu sueño, ritmo cardiaco, HRV, pasos y calorías todos los días. Funciona con Fitbit y Pixel Watch (necesitas la app Google Health en tu teléfono).',
-  'health.connectPrivacy': 'Solo leemos estos datos para tu pestaña de Salud y para que tu coach ajuste tu entreno. Puedes desconectarlo cuando quieras y se borran.',
+  'health.connectBody': 'Conecta Google Health y SadBarz lee tu sueño, ritmo cardiaco, HRV, pasos y calorías todos los días, y guarda ahí tus entrenamientos de SadBarz como Calistenia. Funciona con Fitbit y Pixel Watch (necesitas la app Google Health en tu teléfono).',
+  'health.connectPrivacy': 'Solo usamos estos datos para tu pestaña de Salud y para que tu coach ajuste tu entreno. Puedes desconectarlo cuando quieras y se borran.',
   'health.soon': 'Muy pronto vas a poder conectar tu Fitbit o Pixel Watch y ver aquí tu sueño, ritmo cardiaco, HRV, pasos y calorías.',
   'health.connect': 'Conectar Google Health',
   'health.connecting': 'Conectando…',
@@ -1010,6 +1010,8 @@ export const es = {
   'heart.connect': 'Conecta tu reloj en Salud para ver tu frecuencia en cada entrenamiento.',
   'heart.failed': 'No se pudo obtener la frecuencia. Intenta de nuevo en un momento.',
   'heart.partial': 'Tu reloj solo tiene frecuencia del {pct}% de este entrenamiento.',
+  'health.reconnectWrite': 'Vuelve a conectar Google para que SadBarz también guarde tus entrenamientos en Google Health, como Calistenia.',
+  'health.reconnect': 'Volver a conectar',
 };
 
 export type StringKey = keyof typeof es;
