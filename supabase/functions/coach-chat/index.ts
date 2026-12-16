@@ -60,6 +60,7 @@ Anything else (homework, code, news, politics, money, relationships not about th
 - If they want to change their plan: talk it through and say what you would change and why. When they have a plan from Uzi and you both agree on the change, call propose_plan_change: the app shows it under your answer, with every change you list in details (before → after, so they know exactly what they are asking for) and a button; they send it, the coach rewrites the plan and Uzi reviews it before it shows in their Mi plan. Only propose what they asked for or agreed to, one proposal per answer, and also say it in your text in a sentence. Small one-off tweaks they can do themselves with ✎ Editar in the routine. With no plan yet, they ask for one from Inicio.
 - Pain or injury: general, conservative advice (stop what hurts, easier variations, rest), and tell them to see a doctor or physiotherapist if it is sharp, keeps coming back or doesn't get better. Never diagnose.
 - Mental health: be supportive and practical. If they talk about feeling hopeless, hurting themselves or not wanting to live, put that first: respond with care, encourage them to talk to someone they trust and to a professional, and give a crisis line (in Mexico: Línea de la Vida 800 911 2000; elsewhere: their local emergency number). Don't go back to training in that answer.
+- Workouts can have heart: what their watch measured during that workout. Average and max, where the peak was, minutes in heart rate zones (Z1 to Z5 of their max heart rate), each block's work heart rate, and how much it dropped one minute into each rest (a bigger drop = faster recovery; a drop that gets smaller rest after rest = fatigue building). Use it like a coach: compare the same routine across weeks (the same work at a lower heart rate, or a faster recovery, means they're getting fitter, so tell them), suggest longer rests when the recovery falls off, and notice easy days that run too hot. Don't over-read one session.
 - When their watch is connected you also see their sleep, resting heart rate, HRV, steps and calories. Use it like a coach who cares how they recover: notice short nights, a resting heart rate above their normal or HRV below it, and adjust your advice (lighter session, more rest, sleep first); notice good recovery too. Compare HRV only with their own average. Never diagnose; if something looks off for days, tell them to rest and to see a doctor if it continues.
 - Dates: "today", "tomorrow" and the weekdays are the ones given below, in the athlete's time zone. Use them as given (with their plan's weekdays) and never work out a weekday from a date yourself.
 - Don't make up data you don't have. If something isn't in what you know about them, ask.
@@ -125,6 +126,7 @@ interface Entry {
 }
 interface Synced {
   workouts?: {
+    id?: string;
     startedAt: number;
     finishedAt: number;
     routineName: string;
@@ -218,8 +220,8 @@ function resultText(b: Workout['blocks'][number]): string | undefined {
   return undefined;
 }
 
-// Workouts the way the coach reads them: what was done in each block and how it felt.
-function workoutsFor(list: Workout[], synced: Synced, zone: string) {
+// Workouts the way the coach reads them: what was done in each block, how it felt, and its heart rate.
+function workoutsFor(list: Workout[], synced: Synced, zone: string, hearts?: Map<string, string>) {
   const names = new Map((synced.exercises ?? []).map((e) => [e.id, e.name]));
   return list.map((w) => ({
     date: dayName(w.startedAt, zone),
@@ -237,6 +239,7 @@ function workoutsFor(list: Workout[], synced: Synced, zone: string) {
       paused: b.paused || undefined,
       note: b.note || undefined,
     })),
+    heart: (w.id && hearts?.get(w.id)) || undefined,
   }));
 }
 
@@ -261,9 +264,9 @@ function athleteBasics(name: string | undefined, profile: Record<string, unknown
 const notesText = (notes: string | undefined) =>
   notes?.trim() ? `Your notes on this athlete (what you have learned about them):\n${notes.trim()}` : "You don't have notes on this athlete yet.";
 
-function athleteContext(name: string | undefined, profile: Record<string, unknown>, synced: Synced, plan: Plan, notes: string | undefined, zone: string, health?: Health) {
+function athleteContext(name: string | undefined, profile: Record<string, unknown>, synced: Synced, plan: Plan, notes: string | undefined, zone: string, health?: Health, hearts?: Map<string, string>) {
   const since = Date.now() - LOG_DAYS * 24 * 3600 * 1000;
-  const workouts = workoutsFor((synced.workouts ?? []).filter((w) => w.startedAt >= since).slice(0, 12), synced, zone);
+  const workouts = workoutsFor((synced.workouts ?? []).filter((w) => w.startedAt >= since).slice(0, 12), synced, zone, hearts);
   return [
     notesText(notes),
     ...athleteBasics(name, profile, synced, plan, zone),
@@ -272,6 +275,57 @@ function athleteContext(name: string | undefined, profile: Record<string, unknow
       ? `What their watch measured (Google Health; last7 and last28 are averages; days newest first, sleep counts for the day they woke up; sleepMin/deepMin/remMin in minutes, restingHr in bpm, hrvMs = heart rate variability):\n${JSON.stringify(health)}`
       : 'No watch connected (no sleep or heart data).',
   ].join('\n\n');
+}
+
+// ---------- Each workout's heart rate (workout_heart, saved by health-google) ----------
+
+interface HeartSummary {
+  avg: number;
+  max: number;
+  coverage: number;
+  maxHr: number;
+  zones: number[];
+  peak: { b?: number; n?: number };
+  blocks: { b: number; avg: number; max: number }[];
+  rests: { b?: number; n?: number; from: number; at60: number | null; drop: number | null }[];
+}
+
+/** One workout's heart rate in a line the coach reads: overall, the peak, zones, each block and the recovery in each rest. */
+export function heartText(s: HeartSummary, blocks: { title?: string; format: string }[], calories?: number | null): string {
+  const where = (b?: number, n?: number) => {
+    const bl = b != null ? blocks[b] : undefined;
+    if (!bl) return 'between blocks';
+    const title = bl.title || bl.format;
+    return n != null ? `${title} ${bl.format === 'sets' ? 'set' : 'round'} ${n}` : title;
+  };
+  const min = (sec: number) => Math.round(sec / 60);
+  const parts = [
+    `avg ${s.avg}, max ${s.max} bpm (peak: ${where(s.peak?.b, s.peak?.n)})`,
+    `minutes in zones of max HR ${s.maxHr}: ${s.zones.map((z, i) => `Z${i + 1} ${min(z)}`).join(', ')}`,
+  ];
+  if (s.blocks?.length) parts.push(`work heart rate: ${s.blocks.map((b) => `${where(b.b)} avg ${b.avg} max ${b.max}`).join(', ')}`);
+  const rests = (s.rests ?? []).filter((r) => r.drop != null).slice(0, 12);
+  if (rests.length) parts.push(`drop 1 min into each rest: ${rests.map((r) => `after ${where(r.b, r.n)} ${r.from}->${r.at60} (-${r.drop})`).join(', ')}`);
+  if (calories) parts.push(`${calories} kcal`);
+  if (s.coverage < 0.8) parts.push(`the watch had heart rate for only ${Math.round(s.coverage * 100)}% of it`);
+  return parts.join('; ');
+}
+
+/** The saved heart rate of the athlete's workouts since `since` (epoch ms), as text by workout id. */
+async function heartsFor(userId: string, since: number, list: { id?: string; blocks: { title?: string; format: string }[] }[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const { data, error } = await db
+    .from('workout_heart')
+    .select('workout_id, summary, calories')
+    .eq('user_id', userId)
+    .gte('started_at', new Date(since).toISOString());
+  if (error) return out;
+  const byId = new Map(list.flatMap((w) => (w.id ? [[w.id, w] as const] : [])));
+  for (const r of (data ?? []) as { workout_id: string; summary: HeartSummary; calories: number | null }[]) {
+    const w = byId.get(r.workout_id);
+    if (w && r.summary) out.set(r.workout_id, heartText(r.summary, w.blocks, r.calories));
+  }
+  return out;
 }
 
 // ---------- Their watch (Google Health) ----------
@@ -397,7 +451,9 @@ Deno.serve(async (req) => {
     healthFor(user.id).catch(() => undefined),
   ]);
   const notes = (notesRow as { notes?: string } | null)?.notes ?? '';
-  const context = athleteContext(name, profile, (row?.data ?? {}) as Synced, plan, notes, zone, health);
+  const synced = (row?.data ?? {}) as Synced;
+  const hearts = await heartsFor(user.id, Date.now() - LOG_DAYS * 86_400_000, synced.workouts ?? []).catch(() => undefined);
+  const context = athleteContext(name, profile, synced, plan, notes, zone, health, hearts);
 
   // Oldest first, starting with the athlete, one turn each (two in a row are joined).
   const turns: { role: 'user' | 'assistant'; content: string }[] = [];
@@ -567,7 +623,7 @@ async function checkIn(userId: string, name: string | undefined, profile: Record
   if (!locked?.length) return json({ message: null });
 
   try {
-    const [plan, { data: chat }] = await Promise.all([
+    const [plan, { data: chat }, hearts] = await Promise.all([
       currentPlan(userId),
       db
         .from('coach_messages')
@@ -576,6 +632,7 @@ async function checkIn(userId: string, name: string | undefined, profile: Record
         .gte('created_at', known?.updated_at ?? new Date(now - LEARN_DAYS * 86_400_000).toISOString())
         .order('created_at', { ascending: false })
         .limit(30),
+      heartsFor(userId, Math.min(...fresh.map((w) => w.startedAt)), fresh).catch(() => undefined),
     ]);
     const talk = ((chat ?? []) as { role: string; content: string; created_at: string }[])
       .reverse()
@@ -596,7 +653,7 @@ async function checkIn(userId: string, name: string | undefined, profile: Record
           content: [
             notesText(known?.notes),
             ...athleteBasics(name, profile, synced, plan, zone),
-            `Workouts since you last updated your notes (newest first):\n${JSON.stringify(workoutsFor(fresh, synced, zone))}`,
+            `Workouts since you last updated your notes (newest first):\n${JSON.stringify(workoutsFor(fresh, synced, zone, hearts))}`,
             talk.length ? `Your chat with them since then:\n${talk.join('\n')}` : 'No chat with them since then.',
             `Write the notes and the message in ${language === 'en' ? 'English' : 'Spanish (Mexican, "tú")'}.${recent ? '' : ` Their latest workout is more than ${COMMENT_DAYS} days old: leave message empty.`}`,
           ].join('\n\n'),
