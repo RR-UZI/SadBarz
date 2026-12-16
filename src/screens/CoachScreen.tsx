@@ -35,10 +35,10 @@ export function CoachScreen() {
   const pro = user?.plan === 'pro';
   if (!user) return null;
   if (!pro) return <CoachPromo />;
-  return <CoachChat userId={user.id} name={user.name} />;
+  return <CoachChat userId={user.id} name={user.name} admin={user.admin} />;
 }
 
-function CoachChat({ userId, name }: { userId: string; name: string }) {
+function CoachChat({ userId, name, admin }: { userId: string; name: string; admin: boolean }) {
   const t = useT();
   const { settings, exercises } = useApp();
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
@@ -135,7 +135,8 @@ function CoachChat({ userId, name }: { userId: string; name: string }) {
                 {t(`coachChat.error.${problem.error}`)}
               </Txt>
               {/* What the server said (status · code · message), so a broken coach can be traced from a screenshot. */}
-              {problem.detail && problem.error !== 'limit' && problem.error !== 'long' ? (
+              {/* Only for the admin: athletes see just the line above. */}
+              {admin && problem.detail && problem.error !== 'limit' && problem.error !== 'long' ? (
                 <Txt variant="small" color={colors.muted} numberOfLines={3}>
                   {problem.detail}
                 </Txt>

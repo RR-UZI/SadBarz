@@ -213,12 +213,19 @@ describe('tools', () => {
 });
 
 describe('when Claude fails', () => {
-  it('answers 500 with the reason, and saves nothing', async () => {
+  it('answers 500 without the reason to an athlete, and saves nothing', async () => {
     claude.answer = () => {
       throw new Error('401 invalid x-api-key');
     };
-    expect(await call({ message: 'hi' })).toEqual({ status: 500, json: { error: 'failed', detail: '401 invalid x-api-key' } });
+    expect(await call({ message: 'hi' })).toEqual({ status: 500, json: { error: 'failed' } });
     expect(fake.tables.coach_messages ?? []).toEqual([]);
+  });
+
+  it('gives the admin the reason', async () => {
+    claude.answer = () => {
+      throw new Error('401 invalid x-api-key');
+    };
+    expect(await call({ message: 'hi' }, 'admin-jwt')).toEqual({ status: 500, json: { error: 'failed', detail: '401 invalid x-api-key' } });
   });
 
   it('says it can\'t help when Claude refuses', async () => {
@@ -254,7 +261,7 @@ describe('check-in after new workouts', () => {
     claude.answer = () => {
       throw new Error('overloaded');
     };
-    expect(await call({ checkIn: true })).toEqual({ status: 500, json: { error: 'failed', detail: 'overloaded' } });
+    expect(await call({ checkIn: true })).toEqual({ status: 500, json: { error: 'failed' } });
     expect(fake.tables.coach_notes[0].learning_at).toBeNull();
   });
 });
