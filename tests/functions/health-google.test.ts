@@ -3,6 +3,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { call, setupDeno } from '../fakes/deno';
+
+type Fn = typeof import('../../supabase/functions/health-google/index.ts');
+let hg: Fn;
 import { fake } from '../fakes/supabase';
 
 // ---- A fake Google: answers by URL, and remembers what was asked ----
@@ -54,7 +57,7 @@ const LINKED = { user_id: 'u1', refresh_token: 'refresh-1', last_sync_at: null, 
 
 beforeAll(async () => {
   setupDeno(SECRETS);
-  await import('../../supabase/functions/health-google/index.ts');
+  hg = await import('../../supabase/functions/health-google/index.ts');
 });
 
 beforeEach(() => {
@@ -251,5 +254,162 @@ describe('disconnecting', () => {
     expect(google.calls.map((c) => c.url)).toEqual(['https://oauth2.googleapis.com/revoke?token=refresh-1']);
     expect(fake.tables.health_links).toEqual([]);
     expect(fake.tables.health_days.map((d) => d.steps)).toEqual([2, 3]);
+  });
+});
+
+describe("one workout's heart rate", () => {
+  // A workout of two sets with a 70 second rest between them, then a cool down before saving.
+  const START = Date.parse('2026-12-16T18:00:00Z');
+  const TIMELINE = [
+    { t: 0, k: 'leadin', b: 0 },
+    { t: 10, k: 'work', b: 0, n: 1 },
+    { t: 50, k: 'rest', b: 0, n: 1 },
+    { t: 120, k: 'work', b: 0, n: 2 },
+    { t: 160, k: 'idle' },
+  ];
+  const WORKOUT = { action: 'workout', workoutId: 'wo_abc_123', start: START, end: START + 180_000, timeline: TIMELINE, age: 30 };
+  // The watch's heart rate every 5 seconds: up in the sets, down in the rest.
+  const bpmAt = (t: number) => (t < 10 ? 95 : t < 50 ? 120 + (t - 10) * 1.2 : t < 120 ? 168 - (t - 50) * 0.6 : t < 160 ? 130 + (t - 120) * 1.4 : 186 - (t - 160) * 0.8);
+  const SAMPLES = Array.from({ length: 36 }, (_, i) => ({
+    heartRate: { sampleTime: { physicalTime: new Date(START + i * 5000).toISOString() }, beatsPerMinute: Math.round(bpmAt(i * 5)) },
+  }));
+  let samples: unknown[];
+
+  beforeEach(() => {
+    fake.tables.health_links = [{ ...LINKED }];
+    samples = SAMPLES;
+    google.answer = (url) => {
+      if (url.includes('/heart-rate/dataPoints?')) return { body: { dataPoints: samples } };
+      if (url.includes('/total-calories/dataPoints:rollUp')) return { body: { rollupDataPoints: [{ totalCalories: { kcalSum: 31.6 } }] } };
+      return googleData(url);
+    };
+  });
+
+  it("asks Google for the heart rate samples in the workout's time", async () => {
+    await call(WORKOUT);
+    const ask = google.calls.find((c) => c.url.includes('/heart-rate/dataPoints?'))!;
+    const q = new URL(ask.url).searchParams;
+    expect(q.get('filter')).toBe('heart_rate.sample_time.physical_time >= "2026-12-16T18:00:00.000Z" AND heart_rate.sample_time.physical_time < "2026-12-16T18:03:00.000Z"');
+    expect(q.get('pageSize')).toBe('10000');
+  });
+
+  it('works out the session numbers and saves them with the samples', async () => {
+    const { status, json } = await call(WORKOUT);
+    expect(status).toBe(200);
+    expect(json).toMatchObject({ ok: true, pending: false, calories: 32 });
+    const summary = json.summary as Record<string, any>;
+    expect(summary).toMatchObject({ max: 186, min: 95, coverage: 1, maxHr: 190, maxHrFrom: 'age' });
+    // the peak is the start of the cool down, right after set 2
+    expect(summary.peak).toEqual({ t: 160, bpm: 186, k: 'idle' });
+    expect(summary.blocks).toEqual([{ b: 0, avg: 148, max: 179, workSec: 80 }]);
+    // the rest: from the end of set 1, a minute later (rests too short or not after work don't count)
+    expect(summary.rests).toEqual([{ b: 0, n: 1, t: 50, sec: 70, from: 168, at60: 132, drop: 36 }]);
+    expect(summary.recovery).toEqual({ avg: 36, first: 36, last: 36, count: 1 });
+    expect(summary.zones.reduce((a: number, b: number) => a + b, 0)).toBe(180);
+
+    expect(json.samples).toHaveLength(36);
+    expect((json.samples as number[][])[2]).toEqual([10, 120]);
+    expect(fake.tables.workout_heart).toEqual([
+      expect.objectContaining({ user_id: 'u1', workout_id: 'wo_abc_123', started_at: '2026-12-16T18:00:00.000Z', duration_sec: 180, calories: 32, samples: json.samples, summary }),
+    ]);
+  });
+
+  it('saves the same workout once, however often it is asked', async () => {
+    await call(WORKOUT);
+    await call(WORKOUT);
+    expect(fake.tables.workout_heart).toHaveLength(1);
+  });
+
+  it("says it's pending, and saves nothing, while the watch hasn't synced", async () => {
+    samples = [];
+    expect(await call(WORKOUT)).toEqual({ status: 200, json: { ok: true, pending: true, samples: [], summary: null, calories: null } });
+    expect(fake.tables.workout_heart ?? []).toEqual([]);
+  });
+
+  it('keeps the first sample in the debug notes, to check what Google sends', async () => {
+    await call(WORKOUT);
+    expect(fake.tables.health_links[0].debug).toMatchObject({ workoutHr: SAMPLES[0] });
+  });
+
+  it('checks the workout it is asked for', async () => {
+    for (const bad of [
+      { ...WORKOUT, workoutId: '' },
+      { ...WORKOUT, workoutId: 'a/b' },
+      { ...WORKOUT, end: START },
+      { ...WORKOUT, end: START + 7 * 3600_000 },
+      { ...WORKOUT, start: Date.now() + 3600_000, end: Date.now() + 7200_000 },
+      { ...WORKOUT, start: 'soon' },
+    ]) {
+      expect((await call(bad)).status).toBe(400);
+    }
+  });
+
+  it('needs a connection, and Pro', async () => {
+    expect((await call(WORKOUT, 'free-jwt')).status).toBe(403);
+    fake.tables.health_links = [];
+    expect(await call(WORKOUT)).toEqual({ status: 409, json: { error: 'reconnect' } });
+  });
+
+  it('forgets the workouts heart rate on disconnect', async () => {
+    await call(WORKOUT);
+    await call({ action: 'disconnect' });
+    expect(fake.tables.workout_heart).toEqual([]);
+  });
+});
+
+describe('the session numbers', () => {
+  it('averages samples into 5 second buckets and drops what is outside the workout or not a heart rate', () => {
+    const at = (s: number) => 1_000_000 + s * 1000;
+    expect(
+      hg.bucket(
+        [
+          { at: at(-1), bpm: 100 },
+          { at: at(0), bpm: 100 },
+          { at: at(3), bpm: 110 },
+          { at: at(7), bpm: 120 },
+          { at: at(8), bpm: 0 },
+          { at: at(30), bpm: 130 },
+        ],
+        at(0),
+        at(30),
+      ),
+    ).toEqual([
+      [0, 105],
+      [5, 120],
+    ]);
+  });
+
+  it("reads the app's timeline carefully: sorted, only known parts, each until the next", () => {
+    expect(hg.spansOf([{ t: 30, k: 'rest', b: 0, n: 1 }, { t: 0, k: 'work', b: 0, n: 1 }, { t: 10, k: 'dance' }, 'x', null], 60)).toEqual([
+      { t: 0, k: 'work', b: 0, n: 1, end: 30 },
+      { t: 30, k: 'rest', b: 0, n: 1, end: 60 },
+    ]);
+    expect(hg.spansOf('nope', 60)).toEqual([]);
+  });
+
+  it('counts the zones from the age, or from a higher heart rate seen in the session', () => {
+    const series: [number, number][] = [
+      [0, 100],
+      [5, 150],
+      [10, 175],
+    ];
+    expect(hg.heartSummary(series, [], 15, 40)).toMatchObject({ maxHr: 180, maxHrFrom: 'age', zones: [5, 0, 0, 5, 5] });
+    expect(hg.heartSummary(series, [], 15, 60)).toMatchObject({ maxHr: 175, maxHrFrom: 'session' });
+    expect(hg.heartSummary(series, [], 15)).toMatchObject({ maxHr: 190, maxHrFrom: 'default' });
+    expect(hg.heartSummary([], [], 15, 30)).toBeNull();
+  });
+
+  it('tracks how the recovery changes from the first rest to the last', () => {
+    const series: [number, number][] = [];
+    // three sets of 30 s, each followed by 60 s of rest that recovers less each time
+    const spans = [0, 1, 2].flatMap((i) => [
+      { t: i * 90, k: 'work', b: 0, n: i + 1, end: i * 90 + 30 },
+      { t: i * 90 + 30, k: 'rest', b: 0, n: i + 1, end: i * 90 + 90 },
+    ]);
+    for (let t = 0; t < 270; t += 5) {
+      const i = Math.floor(t / 90), inSet = t % 90 < 30;
+      series.push([t, inSet ? 170 : 170 - (40 - i * 10)]);
+    }
+    expect(hg.heartSummary(series, spans, 270, 30)!.recovery).toEqual({ avg: 30, first: 40, last: 20, count: 3 });
   });
 });
