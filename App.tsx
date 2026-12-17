@@ -21,6 +21,7 @@ import { RoutineEditorScreen } from './src/screens/RoutineEditorScreen';
 import { RoutinesScreen } from './src/screens/RoutinesScreen';
 import { CoachPlanScreen, CoachReviewScreen } from './src/screens/CoachReviewScreen';
 import { CoachNotesScreen, CoachScreen } from './src/screens/CoachScreen';
+import { DeleteAccountScreen } from './src/screens/DeleteAccountScreen';
 import { MyPlanScreen } from './src/screens/MyPlanScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { QuickTimerScreen, StopwatchScreen, TimersScreen } from './src/screens/TimersScreen';
@@ -149,6 +150,8 @@ function renderRoute(r: Route) {
       return <SettingsScreen />;
     case 'editProfile':
       return <EditProfileScreen />;
+    case 'deleteAccount':
+      return <DeleteAccountScreen />;
     case 'profile':
       return <ProfileScreen />;
     case 'editRecord':

@@ -294,3 +294,25 @@ test('an older workout without set and rest times shows its peak by the clock', 
   await expect(page.getByText(/from before SadBarz saved when each set and rest happened/)).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('an athlete deletes their account from Settings, and it and its data are gone', async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page, { plan: 'pro', language: 'es', extra: { 'sadbarz:coach-chat:u1': '[]', 'sadbarz:my-plan:u1': '{}' } });
+  await page.getByLabel('Ajustes').first().click();
+  await page.getByText('Eliminar mi cuenta', { exact: true }).click();
+  await expect(page.getByText('Se borra tu cuenta de SadBarz y todo lo que guardaste en ella:')).toBeVisible();
+  await expect(page.getByText(/no cancela la suscripción/)).toBeVisible();
+  await page.getByText('Eliminar mi cuenta para siempre', { exact: true }).click();
+  // One more question before anything is deleted.
+  await expect(page.getByText('¿Eliminar la cuenta athlete@example.com y todo lo que tiene? No se puede deshacer.')).toBeVisible();
+  await page.getByText('Eliminar', { exact: true }).last().click();
+
+  // Back at the sign-in screen, with nothing of the account left in the browser.
+  await expect(page.getByText('Ya tengo cuenta', { exact: true })).toBeVisible();
+  const left = await page.evaluate(() => ({
+    accounts: JSON.parse(localStorage.getItem('sadbarz:preview-accounts') ?? '{}'),
+    keys: Object.keys(localStorage).filter((k) => k.includes('u1') || k === 'sadbarz:preview-session'),
+  }));
+  expect(left).toEqual({ accounts: {}, keys: [] });
+  expect(errors).toEqual([]);
+});
