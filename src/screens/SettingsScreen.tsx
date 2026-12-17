@@ -59,6 +59,7 @@ export function SettingsScreen() {
             )
           }
         />
+        <Button label={t('settings.deleteAccount')} variant="ghost" size="sm" style={{ marginTop: space.xs }} onPress={() => nav.push({ name: 'deleteAccount' })} />
       </Section>
 
       <Section title={t('settings.plan')}>

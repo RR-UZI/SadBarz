@@ -54,7 +54,7 @@ npm run test:e2e         # browser smoke test on the preview build (tests/e2e)
 
 - **Unit tests** check the app's logic on its own: weekly totals and personal bests, health stats, blocks, plan dates
   and plan translations.
-- **Function tests** run `coach-plan`, `coach-chat` and `health-google` as Supabase would, with a fake database, a fake Claude and a
+- **Function tests** run `coach-plan`, `coach-chat`, `health-google` and `delete-account` as Supabase would, with a fake database, a fake Claude and a
   fake Google (`tests/fakes`), so they cost nothing and need no keys.
 - **Browser test** signs up a new athlete and opens every tab as Pro and Free, failing on any error in the page.
 
@@ -73,6 +73,8 @@ Sign up and log in use [Supabase Auth](https://supabase.com/docs/guides/auth), p
 The onboarding answers are saved in the account's user metadata under `profile` (see `Profile` in `src/types.ts`), so they follow the user to any device and a server function can read them when it builds the plan. No table is needed for this.
 
 **Routines, workouts, own exercises, settings, profile photo and PRs** are saved per user in the table `public.user_data` (one row per user, a JSON copy of their data). Row level security lets each signed-in user read and write only their own row. Create it once by pasting `supabase/migrations/20261024000000_user_data.sql` into **SQL Editor → New query → Run**. Each device keeps its own copy too (`sadbarz:v1:<user id>`), works offline, and merges with the cloud copy on sign in, when the app comes back to the front, and a moment after every change (`src/lib/sync.ts`). Settings → Datos shows whether the last sync worked.
+
+**Deleting an account.** Settings → Eliminar mi cuenta explains what is deleted and asks once more. The `delete-account` function then revokes the Google Health connection, deletes the athlete's rows in every table and deletes the account (`supabase/functions/delete-account`, deployed like the others; it needs no secrets). The app then signs out and forgets what the device kept for that account. Admin accounts can't be deleted from the app. Apple requires this for any app with accounts, and it doesn't cancel an App Store subscription, so the screen says how to.
 
 **Free vs Pro.** Free accounts keep up to 5 of their own routines (`FREE_ROUTINE_LIMIT` in `src/lib/plan.ts`; the example routines don't count). Creating or duplicating a 6th opens the Pro pop-up instead (`src/components/ProHost.tsx`), whose "Quiero Pro" button stores `pro_interest_at` in the user's metadata until payments exist. An account is Pro when its **app_metadata** has `"plan": "pro"`. Only the server can set that, so users can't upgrade themselves. **Admins give or take away Pro in the app: Home → Usuarios** lists every account (search by email or name) with a Pro switch. It needs `supabase/migrations/20261103010000_admin_users.sql` run once in the SQL Editor (two admin-only functions, `admin_list_users` and `admin_set_plan`). The person sees the change the next time they open the app (the app refreshes the session when it comes back to the front, at most every 5 minutes). By hand instead, in the SQL Editor:
 

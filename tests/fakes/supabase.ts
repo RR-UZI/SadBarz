@@ -16,10 +16,16 @@ export const fake = {
   users: {} as Record<string, FakeUser>,
   /** Tables that don't exist (a migration not run yet): every query on them errors. */
   missing: new Set<string>(),
+  /** Tables whose every query fails with a database error (not a missing table). */
+  failing: new Set<string>(),
+  /** Accounts deleted with auth.admin.deleteUser, by id. */
+  deleted: [] as string[],
   reset() {
     this.tables = {};
     this.users = {};
     this.missing = new Set();
+    this.failing = new Set();
+    this.deleted = [];
   },
 };
 
@@ -164,6 +170,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string } |
   }
 
   private run(): { data: unknown; error: { message: string } | null; count?: number | null } {
+    if (fake.failing.has(this.table)) return { data: null, error: { message: 'canceling statement due to statement timeout' } };
     if (fake.missing.has(this.table)) return { data: null, error: { message: `relation "public.${this.table}" does not exist` } };
     const rows = (fake.tables[this.table] ??= []);
     const now = new Date().toISOString();
@@ -234,6 +241,14 @@ export function createClient(_url: string, _key: string, _opts?: unknown) {
       getUser: async (jwt: string) => {
         const user = fake.users[jwt];
         return user ? { data: { user }, error: null } : { data: { user: null }, error: { message: 'invalid jwt' } };
+      },
+      admin: {
+        deleteUser: async (id: string) => {
+          if (!Object.values(fake.users).some((u) => u.id === id)) return { data: null, error: { message: 'user not found' } };
+          fake.deleted.push(id);
+          for (const [jwt, u] of Object.entries(fake.users)) if (u.id === id) delete fake.users[jwt];
+          return { data: {}, error: null };
+        },
       },
     },
   };

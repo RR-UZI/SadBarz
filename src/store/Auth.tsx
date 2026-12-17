@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { deleteOnServer, forgetOnDevice, type DeleteResult } from '../lib/account';
 import type { Plan } from '../lib/plan';
 import { asProfile } from '../lib/profile';
 import { AUTH_STORAGE_KEY, supabase } from '../lib/supabase';
@@ -68,6 +69,8 @@ interface AuthValue {
   /** Admin only: show the app as Free or Pro on this device. Doesn't change the real plan. */
   setPlanView: (plan: Plan) => void;
   signOut: () => Promise<void>;
+  /** Deletes the account and everything saved with it, on the server and on this device, then signs out. */
+  deleteAccount: () => Promise<DeleteResult>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -152,6 +155,9 @@ function previewUser(email: string, acc: PreviewAccounts[string]): Account {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<Account | null>(null);
+  // The signed-in account as it is (not the admin's Free/Pro view), for callbacks that need it.
+  const realUser = useRef<Account | null>(null);
+  realUser.current = user;
   const [recovering, setRecovering] = useState(false);
   const [linkError, setLinkError] = useState<AuthError | null>(null);
   const [planView, setPlanViewState] = useState<Plan | null>(null);
@@ -440,13 +446,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     leaving.current = false;
   }, []);
 
+  const deleteAccount = useCallback(async (): Promise<DeleteResult> => {
+    const me = realUser.current;
+    if (!me) return { ok: false, error: 'failed' };
+    const res = await deleteOnServer();
+    if (!res.ok) return res;
+    if (!supabase) {
+      // Preview: the account only lives on this device.
+      const accounts: PreviewAccounts = JSON.parse((await AsyncStorage.getItem(PREVIEW_ACCOUNTS).catch(() => null)) ?? '{}');
+      delete accounts[me.email];
+      await AsyncStorage.setItem(PREVIEW_ACCOUNTS, JSON.stringify(accounts)).catch(() => {});
+    }
+    // Signed out first, so nothing saves the account's data again after it's forgotten.
+    await signOut();
+    await forgetOnDevice(me.id);
+    return { ok: true };
+  }, [signOut]);
+
   const signInAgain = useCallback(() => {
     void signOut();
   }, [signOut]);
 
   const value = useMemo<AuthValue>(
-    () => ({ ready, user: shown, mode, recovering, sessionLost, signInAgain, linkError, clearLinkError: () => setLinkError(null), signIn, signUp, canUseGoogle, signInWithGoogle, resetPassword, setNewPassword, saveProfile, markProInterest, setPlanView, signOut }),
-    [ready, shown, mode, recovering, sessionLost, signInAgain, linkError, signIn, signUp, canUseGoogle, signInWithGoogle, resetPassword, setNewPassword, saveProfile, markProInterest, setPlanView, signOut],
+    () => ({ ready, user: shown, mode, recovering, sessionLost, signInAgain, linkError, clearLinkError: () => setLinkError(null), signIn, signUp, canUseGoogle, signInWithGoogle, resetPassword, setNewPassword, saveProfile, markProInterest, setPlanView, signOut, deleteAccount }),
+    [ready, shown, mode, recovering, sessionLost, signInAgain, linkError, signIn, signUp, canUseGoogle, signInWithGoogle, resetPassword, setNewPassword, saveProfile, markProInterest, setPlanView, signOut, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
