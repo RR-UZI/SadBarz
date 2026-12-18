@@ -3,7 +3,10 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
-const AVATAR_PX = 256;
+// The biggest place it shows is the profile (112 points = 336 pixels on a 3x iPhone): 512 stays sharp there
+// with room to spare, and at 85% quality it's still small (about 40-90 KB) for saving and syncing.
+export const AVATAR_PX = 512;
+export const AVATAR_QUALITY = 0.85;
 
 // A small JPEG data URL, or null when the user closed the picker.
 export async function pickAvatar(): Promise<string | null> {
@@ -18,6 +21,6 @@ export async function pickAvatar(): Promise<string | null> {
     ctx = ctx.crop({ originX: Math.floor((width - side) / 2), originY: Math.floor((height - side) / 2), width: side, height: side });
   }
   const image = await ctx.resize({ width: AVATAR_PX, height: AVATAR_PX }).renderAsync();
-  const out = await image.saveAsync({ base64: true, compress: 0.7, format: SaveFormat.JPEG });
+  const out = await image.saveAsync({ base64: true, compress: AVATAR_QUALITY, format: SaveFormat.JPEG });
   return out.base64 ? `data:image/jpeg;base64,${out.base64}` : null;
 }
