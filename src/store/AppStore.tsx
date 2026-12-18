@@ -8,7 +8,7 @@ import { AppState, Platform } from 'react-native';
 import { exampleMonday, isOldExample, localExercise, localRoutine, SEED_EXERCISES, seedRoutines } from '../data/seed';
 import { localCoachExercise, useTranslationsVersion } from '../lib/planText';
 import type { PickedAvatar } from '../lib/avatar';
-import { flushAvatar, fullAvatarUrl, queueAvatarUpload, removeAvatarFiles } from '../lib/avatarStore';
+import { avatarWaiting, flushAvatar, fullAvatarUrl, onAvatarUploaded, queueAvatarUpload, removeAvatarFiles } from '../lib/avatarStore';
 import { useExercisePool } from '../lib/exercisePool';
 import { watchOnline } from '../lib/online';
 import { setVolume } from '../lib/sound';
@@ -368,15 +368,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setData((d) => ({ ...d, settings: { ...d.settings, ...patch }, settingsAt: Date.now() }));
   }, []);
 
+  // The full photo's address only once it's uploaded: asking for it before would fail, and an image that
+  // failed to load doesn't try again by itself.
+  const [uploadedAt, setUploadedAt] = useState(0);
+  const [waitingAt, setWaitingAt] = useState(0);
   const setAvatar = useCallback((photo: PickedAvatar | null) => {
     const at = Date.now();
+    if (photo?.full) setWaitingAt(at);
     setData((d) => ({ ...d, avatar: photo?.thumb ?? null, avatarAt: at }));
     const uid = owner.current;
     if (!uid || !syncEnabled) return;
     if (photo?.full) queueAvatarUpload(uid, at, photo.full).catch(() => {});
     else if (!photo) removeAvatarFiles(uid).catch(() => {});
   }, []);
-  const avatarFull = useMemo(() => fullAvatarUrl(userId, data.avatarAt, data.avatar), [userId, data.avatarAt, data.avatar]);
+  useEffect(() => onAvatarUploaded((uid, at) => uid === userId && setUploadedAt(at)), [userId]);
+  useEffect(() => {
+    let cancelled = false;
+    if (userId && data.avatar) avatarWaiting(userId, data.avatarAt).then((w) => !cancelled && w && setWaitingAt(data.avatarAt));
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, data.avatar, data.avatarAt]);
+  const waiting = waitingAt === data.avatarAt && uploadedAt !== data.avatarAt;
+  const avatarFull = useMemo(
+    () => (waiting ? null : fullAvatarUrl(userId, data.avatarAt, data.avatar)),
+    [waiting, userId, data.avatarAt, data.avatar],
+  );
 
   const saveRecord = useCallback((r: PersonalRecord) => {
     setData((d) => {

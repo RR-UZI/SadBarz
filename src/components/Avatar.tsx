@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View, type ImageStyle, type StyleProp } from 'react-native';
 
 import { colors } from '../theme';
@@ -35,12 +35,17 @@ export function Avatar({ uri, full, name, size = 40 }: { uri?: string | null; fu
   );
 }
 
-/** The small photo with the full one on top once it loads. */
+/** The small photo with the full one on top once it loads (tried again a few times if it fails, e.g. no signal). */
 export function SharpPhoto({ thumb, full, style }: { thumb: string; full?: string | null; style: StyleProp<ImageStyle> }) {
+  const [tries, setTries] = useState(0);
+  useEffect(() => setTries(0), [full]);
+  const failed = () => {
+    if (tries < 3) setTimeout(() => setTries((n) => n + 1), 3000 * (tries + 1));
+  };
   return (
     <View style={style}>
       <Image source={{ uri: thumb }} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
-      {full ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors /> : null}
+      {full ? <Image key={tries} source={{ uri: full }} onError={failed} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors /> : null}
     </View>
   );
 }

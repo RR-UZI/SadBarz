@@ -28,7 +28,7 @@ vi.mock('../../src/lib/supabase', () => ({
   },
 }));
 
-import { avatarUploadKey, flushAvatar, fullAvatarUrl, queueAvatarUpload, removeAvatarFiles, toBytes } from '../../src/lib/avatarStore';
+import { avatarUploadKey, avatarWaiting, flushAvatar, onAvatarUploaded, fullAvatarUrl, queueAvatarUpload, removeAvatarFiles, toBytes } from '../../src/lib/avatarStore';
 import { localKeys } from '../../src/lib/account';
 
 afterEach(async () => {
@@ -56,6 +56,19 @@ describe('the full profile photo', () => {
     expect(await AsyncStorage.getItem(avatarUploadKey('u1'))).toBeNull();
     expect(await flushAvatar('u1')).toBe(true); // nothing left
     expect(uploads).toHaveLength(1);
+  });
+
+  it("says when a photo is still waiting, and tells the screens once it's up (so they load it then)", async () => {
+    const done: number[] = [];
+    const stop = onAvatarUploaded((uid, at) => uid === 'u1' && done.push(at));
+    await queueAvatarUpload('u1', 1700, btoa('jpeg'));
+    expect(await avatarWaiting('u1', 1700)).toBe(true);
+    expect(done).toEqual([]);
+    online = true;
+    await flushAvatar('u1');
+    expect(await avatarWaiting('u1', 1700)).toBe(false);
+    expect(done).toEqual([1700]);
+    stop();
   });
 
   it('a new photo removes the older ones', async () => {
