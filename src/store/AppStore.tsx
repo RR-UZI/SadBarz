@@ -7,6 +7,8 @@ import { AppState, Platform } from 'react-native';
 
 import { exampleMonday, isOldExample, localExercise, localRoutine, SEED_EXERCISES, seedRoutines } from '../data/seed';
 import { localCoachExercise, useTranslationsVersion } from '../lib/planText';
+import type { PickedAvatar } from '../lib/avatar';
+import { flushAvatar, fullAvatarUrl, queueAvatarUpload, removeAvatarFiles } from '../lib/avatarStore';
 import { useExercisePool } from '../lib/exercisePool';
 import { watchOnline } from '../lib/online';
 import { setVolume } from '../lib/sound';
@@ -74,7 +76,9 @@ interface AppContextValue extends Data {
   addExercise: (e: Exercise) => void;
   updateExercise: (e: Exercise) => void;
   updateSettings: (patch: Partial<Settings>) => void;
-  setAvatar: (dataUrl: string | null) => void;
+  /** The full-size profile photo's address (lib/avatarStore.ts); null without one. Show `avatar` under it. */
+  avatarFull: string | null;
+  setAvatar: (photo: PickedAvatar | null) => void;
   saveRecord: (r: PersonalRecord) => void;
   deleteRecord: (id: string) => void;
   reloadExamples: () => void;
@@ -302,9 +306,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(id);
   }, [sync, online, syncNow]);
 
-  // Google Health copies of workouts finished offline go once the account is reachable again.
+  // What waited for internet goes once the account is reachable again: a profile photo picked offline,
+  // and the Google Health copies of workouts finished offline.
   useEffect(() => {
-    if (pro && userId && online && sync.status === 'synced') retryExports(userId).catch(() => {});
+    if (!userId || !online || sync.status !== 'synced') return;
+    flushAvatar(userId).catch(() => {});
+    if (pro) retryExports(userId).catch(() => {});
   }, [pro, userId, online, sync.status]);
 
   // The user's exercises (seed + their own), then the approved ones from the shared pool they don't have.
@@ -361,9 +368,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setData((d) => ({ ...d, settings: { ...d.settings, ...patch }, settingsAt: Date.now() }));
   }, []);
 
-  const setAvatar = useCallback((avatar: string | null) => {
-    setData((d) => ({ ...d, avatar, avatarAt: Date.now() }));
+  const setAvatar = useCallback((photo: PickedAvatar | null) => {
+    const at = Date.now();
+    setData((d) => ({ ...d, avatar: photo?.thumb ?? null, avatarAt: at }));
+    const uid = owner.current;
+    if (!uid || !syncEnabled) return;
+    if (photo?.full) queueAvatarUpload(uid, at, photo.full).catch(() => {});
+    else if (!photo) removeAvatarFiles(uid).catch(() => {});
   }, []);
+  const avatarFull = useMemo(() => fullAvatarUrl(userId, data.avatarAt, data.avatar), [userId, data.avatarAt, data.avatar]);
 
   const saveRecord = useCallback((r: PersonalRecord) => {
     setData((d) => {
@@ -388,8 +401,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AppContextValue>(
-    () => ({ ...data, exercises, routines, ready, sync, online, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples }),
-    [data, exercises, routines, ready, sync, online, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples],
+    () => ({ ...data, exercises, routines, ready, sync, online, avatarFull, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples }),
+    [data, exercises, routines, ready, sync, online, avatarFull, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

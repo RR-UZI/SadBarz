@@ -151,7 +151,7 @@ online events on the web), `src/lib/offlineBar.ts`, `src/components/OfflineBar.t
 | `App.tsx` | Providers, tab bar, screen switching |
 | `src/lib/plan.ts`, `src/components/ProHost.tsx` | Free plan limits and the Pro pop-up |
 | `src/lib/sync.ts` | Per-user cloud copy: pull, merge, push |
-| `src/lib/records.ts`, `src/lib/avatar.ts`, `src/screens/ProfileScreen.tsx` | Athlete profile: stats, logged bests, PRs, profile photo |
+| `src/lib/records.ts`, `src/lib/avatar.ts`, `src/lib/avatarStore.ts`, `src/screens/ProfileScreen.tsx` | Athlete profile: stats, logged bests, PRs, profile photo (small copy synced, full size in Storage bucket `avatars`, `supabase/migrations/20261218000000_avatars.sql`) |
 | `supabase/migrations/` | SQL for the Supabase tables |
 | `supabase/functions/coach-plan/` | The AI coach: writes a plan with Claude and saves it for Uzi's review |
 | `supabase/functions/coach-chat/` | The Coach tab's chat: answers the athlete with Claude, training topics only |

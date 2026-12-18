@@ -14,6 +14,7 @@ export function localKeys(userId: string): string[] {
     `sadbarz:coach-chat:${userId}`,
     `sadbarz:my-plan:${userId}`,
     `sadbarz:export-queue:${userId}`,
+    `sadbarz:avatar-upload:${userId}`,
     'sadbarz:active-workout',
     'sadbarz:last-account',
     'sadbarz:plan-view',
