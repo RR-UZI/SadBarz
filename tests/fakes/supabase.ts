@@ -20,7 +20,12 @@ export const fake = {
   failing: new Set<string>(),
   /** Accounts deleted with auth.admin.deleteUser, by id. */
   deleted: [] as string[],
+  /** Storage: "bucket/path" -> file size. Buckets not in `buckets` answer "Bucket not found". */
+  files: new Map<string, number>(),
+  buckets: new Set<string>(['avatars']),
   reset() {
+    this.files = new Map();
+    this.buckets = new Set(['avatars']);
     this.tables = {};
     this.users = {};
     this.missing = new Set();
@@ -236,6 +241,24 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string } |
 export function createClient(_url: string, _key: string, _opts?: unknown) {
   return {
     from: (table: string) => new Query(table),
+    storage: {
+      from: (bucket: string) => {
+        const missing = () => (fake.buckets.has(bucket) ? null : { message: 'Bucket not found' });
+        return {
+          list: async (folder: string, _opts?: { limit?: number }) => {
+            if (missing()) return { data: null, error: missing() };
+            const prefix = `${bucket}/${folder}/`;
+            const names = [...fake.files.keys()].filter((k) => k.startsWith(prefix)).map((k) => ({ name: k.slice(prefix.length) }));
+            return { data: names, error: null };
+          },
+          remove: async (paths: string[]) => {
+            if (missing()) return { data: null, error: missing() };
+            for (const p of paths) fake.files.delete(`${bucket}/${p}`);
+            return { data: paths.map((name) => ({ name })), error: null };
+          },
+        };
+      },
+    },
     rpc: async (name: string) => ({ data: null, error: { message: `fake supabase: no rpc ${name}` } }),
     auth: {
       getUser: async (jwt: string) => {

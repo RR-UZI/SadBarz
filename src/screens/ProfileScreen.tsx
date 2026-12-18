@@ -1,9 +1,9 @@
 // Athlete profile, for every plan: photo, stats, personal records (PRs) and the
 // best marks found in the workout log.
 import React, { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, View } from 'react-native';
 
-import { Avatar } from '../components/Avatar';
+import { Avatar, SharpPhoto } from '../components/Avatar';
 import { Badge, Button, Card, Field, NumberField, Row, Screen, Section, Segmented, Txt } from '../components/ui';
 import { COMPETITIONS } from '../data/seed';
 import { useT } from '../i18n';
@@ -33,7 +33,7 @@ function useDayText() {
 export function ProfileScreen() {
   const t = useT();
   const nav = useNav();
-  const { workouts, records, avatar, setAvatar, exerciseById } = useApp();
+  const { workouts, records, avatar, avatarFull, setAvatar, exerciseById } = useApp();
   const { user } = useAuth();
   const dayText = useDayText();
   const [loading, setLoading] = useState(false);
@@ -69,7 +69,7 @@ export function ProfileScreen() {
       <View style={{ alignItems: 'center', gap: space.sm }}>
         {/* Tapping the photo only shows it big; the button below is what changes it. */}
         <Pressable onPress={() => setViewing(true)} disabled={!avatar} accessibilityRole="button" accessibilityLabel={t('profile.viewPhoto')}>
-          <Avatar uri={avatar} name={user?.name} size={112} />
+          <Avatar uri={avatar} full={avatarFull} name={user?.name} size={112} />
           {loading ? (
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 56, backgroundColor: 'rgba(0,0,0,0.5)' }}>
               <ActivityIndicator color={colors.accent} />
@@ -93,10 +93,10 @@ export function ProfileScreen() {
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.lg }}
           >
             {avatar ? (
-              <Image
-                source={{ uri: avatar }}
-                style={{ width: '100%', maxWidth: 360, aspectRatio: 1, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.accent }}
-                accessibilityIgnoresInvertColors
+              <SharpPhoto
+                thumb={avatar}
+                full={avatarFull}
+                style={{ width: '100%', maxWidth: 360, aspectRatio: 1, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.accent, overflow: 'hidden' }}
               />
             ) : null}
             <Txt variant="h2">{user?.name}</Txt>

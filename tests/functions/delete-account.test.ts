@@ -80,6 +80,20 @@ describe('deleting', () => {
     expect(fake.deleted).toEqual(['u1']);
   });
 
+  it('deletes their profile photos from storage, and nobody else’s', async () => {
+    fake.files.set('avatars/u1/1700000000000.jpg', 1);
+    fake.files.set('avatars/u1/1800000000000.jpg', 1);
+    fake.files.set('avatars/u2/1700000000000.jpg', 1);
+    expect((await call({ confirm: true })).status).toBe(200);
+    expect([...fake.files.keys()]).toEqual(['avatars/u2/1700000000000.jpg']);
+  });
+
+  it('works when the photo storage was never set up', async () => {
+    fake.buckets.clear();
+    expect(await call({ confirm: true })).toEqual({ status: 200, json: { ok: true } });
+    expect(fake.deleted).toEqual(['u1']);
+  });
+
   it('keeps the account when its data could not be deleted, and tells the athlete nothing more', async () => {
     fake.failing.add('coach_notes');
     const res = await call({ confirm: true });

@@ -10,7 +10,7 @@
 //                          -> 500 { error: 'failed' }    nothing more is said to the athlete; the reason is in the logs
 //
 // In order: Google gets its access back (the refresh token is revoked), every row of the athlete in the
-// app's tables is deleted, then the account itself. The tables also cascade from auth.users, so the last
+// app's tables is deleted, their profile photos in storage (bucket "avatars"), then the account itself. The tables also cascade from auth.users, so the last
 // step alone would delete them; deleting them first means a table added later without a cascade can't keep
 // someone's data, and a failure stops before the account is gone (the athlete can try again).
 //
@@ -74,6 +74,15 @@ Deno.serve(async (req) => {
     for (const table of TABLES) {
       const { error } = await db.from(table).delete().eq('user_id', user.id);
       if (error && !missingTable(error)) throw new Error(`${table}: ${error.message}`);
+    }
+
+    // Their profile photos, in their folder of the avatars bucket (a bucket not set up yet has none).
+    const photos = db.storage.from('avatars');
+    const { data: files, error: listError } = await photos.list(user.id, { limit: 1000 });
+    if (listError && !/not found/i.test(listError.message)) throw new Error(`avatars: ${listError.message}`);
+    if (files?.length) {
+      const { error: removeError } = await photos.remove(files.map((f) => `${user.id}/${f.name}`));
+      if (removeError) throw new Error(`avatars: ${removeError.message}`);
     }
 
     const { error } = await db.auth.admin.deleteUser(user.id);
