@@ -916,6 +916,7 @@ export const en: Record<StringKey, string> = {
   'health.title': 'Health',
   'health.connectTitle': 'Connect your watch',
   'health.connectBody': 'Connect Google Health and SadBarz reads your sleep, heart rate, HRV, steps and calories every day, and saves your SadBarz workouts there as Calisthenics. Works with Fitbit and Pixel Watch (you need the Google Health app on your phone).',
+  'health.connectOnWeb': 'Connect Google Health on sadbarz.com (it just opened). The connection is saved to your account and shows here the next time you open Health.',
   'health.connectPrivacy': 'We only use this data for your Health tab and so your coach can adjust your training. You can disconnect anytime and it gets deleted.',
   'health.soon': 'Soon you will be able to connect your Fitbit or Pixel Watch and see your sleep, heart rate, HRV, steps and calories here.',
   'health.connect': 'Connect Google Health',

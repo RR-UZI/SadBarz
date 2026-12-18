@@ -915,6 +915,7 @@ export const es = {
   'health.title': 'Salud',
   'health.connectTitle': 'Conecta tu reloj',
   'health.connectBody': 'Conecta Google Health y SadBarz lee tu sueño, ritmo cardiaco, HRV, pasos y calorías todos los días, y guarda ahí tus entrenamientos de SadBarz como Calistenia. Funciona con Fitbit y Pixel Watch (necesitas la app Google Health en tu teléfono).',
+  'health.connectOnWeb': 'Conecta Google Health desde sadbarz.com (ya se abrió). La conexión queda en tu cuenta y aparece aquí la próxima vez que abras Salud.',
   'health.connectPrivacy': 'Solo usamos estos datos para tu pestaña de Salud y para que tu coach ajuste tu entreno. Puedes desconectarlo cuando quieras y se borran.',
   'health.soon': 'Muy pronto vas a poder conectar tu Fitbit o Pixel Watch y ver aquí tu sueño, ritmo cardiaco, HRV, pasos y calorías.',
   'health.connect': 'Conectar Google Health',

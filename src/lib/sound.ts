@@ -1,7 +1,10 @@
 // Beeps, voice cues and vibration for the timer.
 // Web: beeps are generated with the Web Audio API, voice uses speechSynthesis.
-// Phone: vibration now; real sounds come with expo-audio in the phone phase.
+// Phone: the same beeps as small sound files (assets/sounds) played with expo-audio, voice with expo-speech,
+// and vibration with expo-haptics.
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 
 import type { Language } from '../types';
@@ -17,6 +20,36 @@ type AudioCtx = {
 
 let ctx: AudioCtx | null = null;
 let volume = 0.8;
+
+// ---------- Phone ----------
+
+type SoundName = 'tick' | 'start' | 'round' | 'rest' | 'end';
+const FILES: Record<SoundName, number> = {
+  tick: require('../../assets/sounds/tick.wav'),
+  start: require('../../assets/sounds/start.wav'),
+  round: require('../../assets/sounds/round.wav'),
+  rest: require('../../assets/sounds/rest.wav'),
+  end: require('../../assets/sounds/end.wav'),
+};
+const players: Partial<Record<SoundName, AudioPlayer>> = {};
+let modeSet = false;
+
+/** Plays one of the beeps on the phone: over music (which keeps playing) and with the silent switch on. */
+function play(name: SoundName) {
+  if (Platform.OS === 'web' || volume <= 0) return;
+  try {
+    if (!modeSet) {
+      modeSet = true;
+      void setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' }).catch(() => {});
+    }
+    const p = (players[name] ??= createAudioPlayer(FILES[name]));
+    p.volume = volume;
+    void p.seekTo(0).catch(() => {});
+    p.play();
+  } catch {
+    // ignore audio errors, the timer keeps going
+  }
+}
 
 export function setVolume(v: number) {
   volume = Math.max(0, Math.min(1, v));
@@ -68,23 +101,28 @@ function buzz(style: 'light' | 'heavy' | 'success', vibration: boolean) {
 
 export const sounds = {
   tick(vibration: boolean) {
+    play('tick');
     tone(880, 0, 0.09);
     buzz('light', vibration);
   },
   start(vibration: boolean) {
+    play('start');
     tone(1320, 0, 0.12);
     tone(1760, 0.14, 0.35);
     buzz('heavy', vibration);
   },
   round(vibration: boolean) {
+    play('round');
     tone(1320, 0, 0.3);
     buzz('heavy', vibration);
   },
   rest(vibration: boolean) {
+    play('rest');
     tone(660, 0, 0.3);
     buzz('light', vibration);
   },
   end(vibration: boolean) {
+    play('end');
     tone(1320, 0, 0.18);
     tone(1320, 0.25, 0.18);
     tone(1760, 0.5, 0.6);
@@ -93,7 +131,15 @@ export const sounds = {
 };
 
 export function speak(text: string, lang: Language) {
-  if (Platform.OS !== 'web') return;
+  if (Platform.OS !== 'web') {
+    try {
+      void Speech.stop();
+      Speech.speak(text, { language: lang === 'es' ? 'es-MX' : 'en-US', volume });
+    } catch {
+      // no voice available
+    }
+    return;
+  }
   try {
     const synth = (globalThis as any).speechSynthesis;
     const Utter = (globalThis as any).SpeechSynthesisUtterance;

@@ -1,7 +1,7 @@
 // Health tab: the athlete's sleep, heart and activity from Google Health (Fitbit, Pixel Watch), with charts,
 // trends, "how you come into today" and what the numbers say about their training.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 
 import { BarChart, Legend, LineChart, type Point } from '../components/HealthCharts';
 import { Button, Card, Row, Screen, Segmented, Txt } from '../components/ui';
@@ -69,7 +69,7 @@ function HealthPromo() {
 function HealthContent() {
   const t = useT();
   const { settings, workouts } = useApp();
-  const { user } = useAuth();
+  const { user, mode } = useAuth();
   const userId = user?.id ?? '';
   const locale = settings.language === 'es' ? 'es-MX' : 'en-US';
   const today = localDay();
@@ -174,6 +174,13 @@ function HealthContent() {
           link={link}
           busy={busy}
           onConnect={async () => {
+            // On the phone, Google sends the athlete back to sadbarz.com, so they connect there for now
+            // (the connection is saved on the account, so the app shows it right after).
+            if (Platform.OS !== 'web' && mode === 'online') {
+              setMessage({ text: t('health.connectOnWeb') });
+              void Linking.openURL('https://sadbarz.com/').catch(() => {});
+              return;
+            }
             setBusy('connect');
             setMessage(null);
             try {
