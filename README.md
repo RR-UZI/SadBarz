@@ -43,6 +43,8 @@ npx expo start --web     # opens in the browser
 npx expo start           # scan the QR code with Expo Go on your phone
 ```
 
+**On an iPhone without an Apple Developer account:** install Expo Go from the App Store, run `npx expo start` on a computer on the same Wi-Fi, and scan the QR code with the iPhone camera. Everything in the app works in Expo Go (it only uses modules Expo Go includes). Builds for TestFlight and the App Store use EAS (`eas.json`): `npx eas-cli@latest build --platform ios --profile production`, which needs the Apple account.
+
 Checks (GitHub runs all of them on every pull request, see `.github/workflows/ci.yml`):
 
 ```bash
@@ -177,5 +179,6 @@ Followers redeem a coach's code exactly like Uzi's today (same Free and Pro limi
 
 ## Notes
 
-- On phones, sounds currently use vibration only; real beeps through `expo-audio` come in the phone phase.
+- On phones the timer plays the same beeps as the web (`assets/sounds`, made by the Web Audio tones' settings) with `expo-audio`, over music and with the silent switch on, speaks voice cues with `expo-speech`, and vibrates with `expo-haptics`.
+- On phones, Google sign in and connecting Google Health still go through sadbarz.com (the Health tab opens it). Native sign in with Google and Apple come before the App Store.
 - Navigation is a small built-in stack instead of Expo Router, so the web build works from any URL.
