@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
 
+import { NeedsInternet } from '../components/OfflineBar';
 import { Button, Card, Row, Screen, Txt, styles as ui } from '../components/ui';
 import { useT } from '../i18n';
 import {
@@ -40,7 +41,7 @@ export function CoachScreen() {
 
 function CoachChat({ userId, name, admin }: { userId: string; name: string; admin: boolean }) {
   const t = useT();
-  const { settings, exercises } = useApp();
+  const { settings, exercises, online } = useApp();
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   // A proposal being sent, and why the last one couldn't be (by message id).
   const [proposing, setProposing] = useState<string | null>(null);
@@ -129,7 +130,8 @@ function CoachChat({ userId, name, admin }: { userId: string; name: string; admi
       right={list.length ? <Button label={t('coachChat.clearShort')} variant="ghost" size="sm" onPress={clear} /> : undefined}
       footer={
         <View style={{ gap: space.sm }}>
-          {problem ? (
+          <NeedsInternet />
+          {problem && online ? (
             <View>
               <Txt variant="small" color={problem.error === 'limit' ? colors.warn : colors.danger}>
                 {t(`coachChat.error.${problem.error}`)}
@@ -157,7 +159,7 @@ function CoachChat({ userId, name, admin }: { userId: string; name: string; admi
               maxLength={MAX_MESSAGE}
               style={[ui.input, { flex: 1, minHeight: 44, maxHeight: 120 }]}
             />
-            <Button label={t('coachChat.send')} disabled={!draft.trim() || sending} onPress={() => send(draft)} />
+            <Button label={t('coachChat.send')} disabled={!draft.trim() || sending || !online} onPress={() => send(draft)} />
           </Row>
         </View>
       }

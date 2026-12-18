@@ -21,6 +21,7 @@ export default defineConfig({
       { find: /^react-native$/, replacement: here('tests/stubs/react-native.ts') },
       { find: /^@react-native-async-storage\/async-storage$/, replacement: here('tests/stubs/async-storage.ts') },
       { find: /^react-native-url-polyfill\/auto$/, replacement: here('tests/stubs/empty.ts') },
+      { find: /^@react-native-community\/netinfo$/, replacement: here('tests/stubs/netinfo.ts') },
       // The functions import packages the Deno way (npm:name@version): these point them at the fakes.
       { find: /^npm:@anthropic-ai\/sdk@.*$/, replacement: here('tests/fakes/anthropic.ts') },
       { find: /^npm:@supabase\/supabase-js@.*$/, replacement: here('tests/fakes/supabase.ts') },

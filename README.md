@@ -130,6 +130,16 @@ The coach reads the notes in every chat answer, and `coach-plan` reads them (`co
 
 Check it locally with `deno check supabase/functions/coach-plan/index.ts` (the app's `tsc` skips that folder).
 
+## Training without internet
+
+Everything an athlete needs to train (routines, timers, workouts, history) works with no connection: it is all
+saved on the phone first. While offline a bar at the top of every screen says so (grey circle). When the
+connection comes back the app uploads what was saved (the circle spins), shows a green ✓ and the bar goes away.
+A sync that fails with internet is retried after 5 s, 15 s, 45 s, then every 2 min. Google Health copies of
+workouts finished offline wait on the phone (`sadbarz:export-queue:<user>`) and go once the account is reachable.
+The coach and Health need internet and say so. Code: `src/lib/online.ts` (NetInfo on the phone, the browser's
+online events on the web), `src/lib/offlineBar.ts`, `src/components/OfflineBar.tsx`, `src/lib/exportQueue.ts`.
+
 ## Deploy the web app (Vercel)
 
 `vercel.json` already has the settings. In Vercel: **Add New → Project → Import** `RR-UZI/SadBarz`, keep the defaults, **Deploy**. Every push to `main` then publishes a new version, and every pull request gets its own preview link.

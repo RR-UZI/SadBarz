@@ -100,6 +100,8 @@ export async function fn(body: Record<string, unknown>): Promise<Record<string, 
   if (!supabase) throw new Error('preview');
   const { data, error } = await supabase.functions.invoke('health-google', { body: { today: localDay(), ...body } });
   if (error) {
+    // The request never reached the server (no internet): callers can keep the work for later.
+    if ((error as Error).name === 'FunctionsFetchError') throw new Error('offline');
     const ctx = (error as { context?: Response }).context;
     const out = ctx && typeof ctx.json === 'function' ? ((await ctx.json().catch(() => ({}))) as Record<string, unknown>) : {};
     throw new Error(String(out.error ?? 'failed'));

@@ -316,3 +316,28 @@ test('an athlete deletes their account from Settings, and it and its data are go
   expect(left).toEqual({ accounts: {}, keys: [] });
   expect(errors).toEqual([]);
 });
+
+test('without internet a bar says workouts are saved, the coach waits, and it clears when the connection is back', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await signIn(page, { plan: 'pro', language: 'es' });
+  await expect(tab(page, 'Inicio')).toBeVisible();
+  await expect(page.getByTestId('offline-bar')).toHaveCount(0);
+
+  await context.setOffline(true);
+  await expect(page.getByText('Sin conexión. Tus entrenamientos se guardan y se suben cuando vuelvas a tener internet.')).toBeVisible();
+  // Training keeps working: the routines are right there.
+  await tab(page, 'Rutinas').click();
+  await expect(tab(page, 'Rutinas')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('offline-bar')).toBeVisible();
+  // The coach needs internet: it says so and can't send.
+  await tab(page, 'Coach').click();
+  await expect(page.getByTestId('needs-internet')).toBeVisible();
+  await page.getByPlaceholder(/./).last().fill('Hola');
+  await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeDisabled();
+
+  await context.setOffline(false);
+  await expect(page.getByText('Subido', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('needs-internet')).toHaveCount(0);
+  await expect(page.getByTestId('offline-bar')).toHaveCount(0, { timeout: 6000 });
+  expect(errors).toEqual([]);
+});

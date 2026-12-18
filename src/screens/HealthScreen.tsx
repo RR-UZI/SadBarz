@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 
 import { BarChart, Legend, LineChart, type Point } from '../components/HealthCharts';
+import { NeedsInternet } from '../components/OfflineBar';
 import { Button, Card, Row, Screen, Segmented, Txt } from '../components/ui';
 import { useT, type StringKey } from '../i18n';
 import { confirm } from '../lib/confirm';
@@ -152,6 +153,7 @@ function HealthContent() {
   if (!days || !link) {
     return (
       <Screen title={t('health.title')} mark>
+        <NeedsInternet />
         <ActivityIndicator color={colors.accent} style={{ marginTop: space.xxl }} />
       </Screen>
     );
@@ -170,6 +172,7 @@ function HealthContent() {
   return (
     <Screen title={t('health.title')} mark>
       <View style={{ gap: space.md }}>
+        <NeedsInternet />
         <ConnectCard
           link={link}
           busy={busy}

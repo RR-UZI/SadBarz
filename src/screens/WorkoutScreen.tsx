@@ -338,8 +338,9 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
     };
     if (marks.current.length > 0) w.timeline = marks.current;
     saveWorkout(w);
-    // Pro with a watch: a copy in Google Health too, as a Calisthenics session (in the background).
-    if (user?.plan === 'pro') exportToGoogle(w);
+    // Pro with a watch: a copy in Google Health too, as a Calisthenics session (in the background; without
+    // internet it waits on the phone and goes when the connection is back).
+    if (user?.plan === 'pro') exportToGoogle(w, user.id);
     nav.reset('history');
   };
 

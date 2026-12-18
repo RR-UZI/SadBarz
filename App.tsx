@@ -1,10 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmHost } from './src/components/ConfirmHost';
 import { LogoMark } from './src/components/Logo';
+import { OfflineBar, useOfflineBar } from './src/components/OfflineBar';
 import { ProHost } from './src/components/ProHost';
 import { useT } from './src/i18n';
 import { NavProvider, useNav, type Route, type TabName } from './src/navigation';
@@ -57,10 +58,9 @@ function NavForUser({ children }: { children: React.ReactNode }) {
 }
 
 // The session ended by itself (see sessionLost in store/Auth.tsx): everything keeps working on this device.
-function SessionLostBanner() {
+function SessionLostBanner({ top }: { top: number }) {
   const t = useT();
   const { signInAgain } = useAuth();
-  const insets = useSafeAreaInsets();
   return (
     <View
       style={{
@@ -70,7 +70,7 @@ function SessionLostBanner() {
         backgroundColor: colors.surface2,
         borderBottomWidth: 1,
         borderBottomColor: colors.warn,
-        paddingTop: insets.top + 8,
+        paddingTop: top + 8,
         paddingBottom: 8,
         paddingHorizontal: 16,
       }}
@@ -80,6 +80,23 @@ function SessionLostBanner() {
         <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 14 }}>{t('auth.signInAgain')}</Text>
       </Pressable>
     </View>
+  );
+}
+
+// The bars at the top (no internet, session ended) take the phone's top safe area, so the screen under
+// them starts right below instead of leaving that gap twice.
+function TopBars({ sessionLost, children }: { sessionLost: boolean; children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const phase = useOfflineBar();
+  const offline = phase !== 'hidden';
+  const below = useMemo(() => ({ ...insets, top: offline || sessionLost ? 0 : insets.top }), [insets, offline, sessionLost]);
+  // The same tree with or without bars, so a bar coming or going never restarts the screen (a running workout).
+  return (
+    <>
+      <OfflineBar phase={phase} top={insets.top} />
+      {sessionLost ? <SessionLostBanner top={offline ? 0 : insets.top} /> : null}
+      <SafeAreaInsetsContext.Provider value={below}>{children}</SafeAreaInsetsContext.Provider>
+    </>
   );
 }
 
@@ -107,27 +124,27 @@ function Root() {
 
   const top = stack[stack.length - 1];
   // Not over a workout: signing in from there would leave it (it waits on Home either way).
-  const banner = auth.sessionLost && top?.name !== 'workout' ? <SessionLostBanner /> : null;
+  const sessionLost = auth.sessionLost && top?.name !== 'workout';
   if (top)
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        {banner}
-        {renderRoute(top)}
+        <TopBars sessionLost={sessionLost}>{renderRoute(top)}</TopBars>
       </View>
     );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {banner}
-      <View style={{ flex: 1 }}>
-        {tab === 'home' && <HomeScreen />}
-        {tab === 'routines' && <RoutinesScreen />}
-        {tab === 'coach' && <CoachScreen />}
-        {tab === 'health' && <HealthScreen />}
-        {tab === 'timers' && <TimersScreen />}
-        {tab === 'history' && <HistoryScreen />}
-      </View>
-      <TabBar />
+      <TopBars sessionLost={sessionLost}>
+        <View style={{ flex: 1 }}>
+          {tab === 'home' && <HomeScreen />}
+          {tab === 'routines' && <RoutinesScreen />}
+          {tab === 'coach' && <CoachScreen />}
+          {tab === 'health' && <HealthScreen />}
+          {tab === 'timers' && <TimersScreen />}
+          {tab === 'history' && <HistoryScreen />}
+        </View>
+        <TabBar />
+      </TopBars>
     </View>
   );
 }
