@@ -32,20 +32,38 @@ const FILES: Record<SoundName, number> = {
   end: require('../../assets/sounds/end.wav'),
 };
 const players: Partial<Record<SoundName, AudioPlayer>> = {};
-let modeSet = false;
+let ready = false;
+
+/** Loads every beep ahead of time, so the first one isn't late while its file loads. The audio session stays
+ * on between beeps: switching it on for each one delays it on iPhone. */
+function prepare() {
+  if (ready) return;
+  ready = true;
+  void setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' }).catch(() => {});
+  for (const name of Object.keys(FILES) as SoundName[]) {
+    try {
+      players[name] ??= createAudioPlayer(FILES[name], { downloadFirst: true, keepAudioSessionActive: true });
+    } catch {
+      // that beep stays silent
+    }
+  }
+}
 
 /** Plays one of the beeps on the phone: over music (which keeps playing) and with the silent switch on. */
 function play(name: SoundName) {
   if (Platform.OS === 'web' || volume <= 0) return;
   try {
-    if (!modeSet) {
-      modeSet = true;
-      void setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' }).catch(() => {});
-    }
-    const p = (players[name] ??= createAudioPlayer(FILES[name]));
+    prepare();
+    const p = players[name];
+    if (!p) return;
     p.volume = volume;
-    void p.seekTo(0).catch(() => {});
-    p.play();
+    // A beep that already played is at its end: back to the start first, then play (playing before the seek
+    // finishes is what made a beep come late or not at all).
+    if (p.currentTime > 0) {
+      p.seekTo(0)
+        .then(() => p.play())
+        .catch(() => p.play());
+    } else p.play();
   } catch {
     // ignore audio errors, the timer keeps going
   }
@@ -57,7 +75,7 @@ export function setVolume(v: number) {
 
 // Browsers only allow sound after a tap, so call this from Start buttons.
 export function unlockAudio() {
-  if (Platform.OS !== 'web') return;
+  if (Platform.OS !== 'web') return prepare();
   try {
     const g = globalThis as any;
     const Ctor = g.AudioContext || g.webkitAudioContext;
