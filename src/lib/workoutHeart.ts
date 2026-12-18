@@ -1,6 +1,7 @@
 // A workout's heart rate (Pro, with Google Health connected): read from the watch for the workout's time,
 // lined up with its blocks, sets and rests (the workout's timeline). The health-google function reads it
 // from Google and saves it in workout_heart; after that the app reads it from there.
+import { enqueueExport, flushExports, type ExportBody, type SendResult } from './exportQueue';
 import { fn } from './health';
 import { supabase } from './supabase';
 import { spans } from './timeline';
@@ -137,19 +138,34 @@ function previewHeart(w: Workout, age = 30): WorkoutHeart | null {
   };
 }
 
+const exportBody = (w: Workout): ExportBody => ({
+  workoutId: w.id,
+  start: w.startedAt,
+  end: w.finishedAt,
+  timeline: w.timeline ?? [],
+  utcOffsetMin: -new Date(w.startedAt).getTimezoneOffset(),
+});
+
+async function sendExport(body: ExportBody): Promise<SendResult> {
+  return fn({ action: 'export', ...body }).then(
+    () => 'answered' as const,
+    (e) => ((e as Error).message === 'offline' ? 'offline' : 'answered'),
+  );
+}
+
 /**
  * Saves a finished workout in Google Health as a Calisthenics session (once; the server keeps which).
- * Quietly does nothing without a server, a connected watch or Pro.
+ * Quietly does nothing without a server, a connected watch or Pro. Without internet it waits on the
+ * device and goes with retryExports when the connection is back.
  */
-export async function exportToGoogle(w: Workout): Promise<boolean> {
-  if (!supabase) return false;
-  const r = await fn({
-    action: 'export',
-    workoutId: w.id,
-    start: w.startedAt,
-    end: w.finishedAt,
-    timeline: w.timeline ?? [],
-    utcOffsetMin: -new Date(w.startedAt).getTimezoneOffset(),
-  }).catch(() => null);
-  return !!r?.exported;
+export async function exportToGoogle(w: Workout, userId: string): Promise<void> {
+  if (!supabase) return;
+  const body = exportBody(w);
+  if ((await sendExport(body)) === 'offline') await enqueueExport(userId, body);
+}
+
+/** Sends the workouts that finished without internet. Returns how many still wait. */
+export function retryExports(userId: string): Promise<number> {
+  if (!supabase) return Promise.resolve(0);
+  return flushExports(userId, sendExport);
 }

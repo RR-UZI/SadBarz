@@ -332,6 +332,11 @@ export const es = {
   'settings.sync.error': 'No se pudo guardar en la nube. Tus datos siguen en este dispositivo y se vuelve a intentar solo.',
   'settings.sync.off': 'Modo prueba: los datos se guardan solo en este dispositivo.',
   'settings.sync.now': 'Sincronizar ahora',
+  'settings.sync.offline': 'Sin conexión. Todo queda guardado en este teléfono y se sube a tu cuenta cuando vuelvas a tener internet.',
+  'offline.offline': 'Sin conexión. Tus entrenamientos se guardan y se suben cuando vuelvas a tener internet.',
+  'offline.uploading': 'Subiendo tus entrenamientos…',
+  'offline.done': 'Subido',
+  'offline.needed': 'Esto necesita internet. Puedes seguir entrenando: todo se guarda y se sube cuando vuelva la conexión.',
   'settings.about': 'SadBarz · prototipo web v0.1',
 
   'voice.round': 'Ronda {n}',

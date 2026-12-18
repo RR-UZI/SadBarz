@@ -8,8 +8,10 @@ import { AppState, Platform } from 'react-native';
 import { exampleMonday, isOldExample, localExercise, localRoutine, SEED_EXERCISES, seedRoutines } from '../data/seed';
 import { localCoachExercise, useTranslationsVersion } from '../lib/planText';
 import { useExercisePool } from '../lib/exercisePool';
+import { watchOnline } from '../lib/online';
 import { setVolume } from '../lib/sound';
 import { mergeSynced, pullRemote, pushRemote, syncEnabled, syncedKey, type Synced } from '../lib/sync';
+import { retryExports } from '../lib/workoutHeart';
 import type { Exercise, PersonalRecord, Routine, Settings, Workout } from '../types';
 import { useAuth } from './Auth';
 
@@ -22,6 +24,8 @@ const DEVICE_SETTINGS_KEY = 'sadbarz:device-settings';
 const PUSH_DELAY_MS = 1500;
 // Bumped when a default changes and saved settings should follow it (2: 10 s lead-in).
 const DATA_VERSION = 5;
+// After a failed sync with internet, try again after these waits (the last one repeats).
+const RETRY_MS = [5_000, 15_000, 45_000, 120_000];
 
 const SEED_IDS = new Set(SEED_EXERCISES.map((e) => e.id));
 
@@ -59,6 +63,8 @@ export type SyncStatus = 'off' | 'syncing' | 'synced' | 'error';
 interface AppContextValue extends Data {
   ready: boolean;
   sync: { status: SyncStatus; at: number | null };
+  /** False while the phone has no internet: everything still saves on the device and goes up when it's back. */
+  online: boolean;
   syncNow: () => void;
   exerciseById: (id: string) => Exercise | undefined;
   saveRoutine: (r: Routine) => void;
@@ -151,6 +157,8 @@ async function readLocal(userId: string): Promise<Data> {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const pro = user?.plan === 'pro';
+  const [online, setOnline] = useState(true);
   const [data, setData] = useState<Data>(initialData);
   const [ready, setReady] = useState(false);
   const [sync, setSync] = useState<{ status: SyncStatus; at: number | null }>({ status: syncEnabled ? 'syncing' : 'off', at: null });
@@ -263,17 +271,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (document.visibilityState === 'visible') syncNow();
       };
       document.addEventListener('visibilitychange', onVisible);
-      window.addEventListener('online', onVisible);
-      return () => {
-        document.removeEventListener('visibilitychange', onVisible);
-        window.removeEventListener('online', onVisible);
-      };
+      return () => document.removeEventListener('visibilitychange', onVisible);
     }
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') syncNow();
     });
     return () => sub.remove();
   }, [syncNow]);
+
+  // Internet coming back sends what was saved without it: the workouts (sync) and their Google Health copies.
+  useEffect(() => {
+    let last = true;
+    return watchOnline((now) => {
+      setOnline(now);
+      if (now && !last) syncNow();
+      last = now;
+    });
+  }, [syncNow]);
+
+  // A sync that failed with internet (server busy, signal that drops in and out) is tried again, waiting longer each time.
+  const attempt = useRef(0);
+  useEffect(() => {
+    if (sync.status === 'synced') attempt.current = 0;
+    if (sync.status !== 'error' || !online) return;
+    const wait = RETRY_MS[Math.min(attempt.current, RETRY_MS.length - 1)];
+    const id = setTimeout(() => {
+      attempt.current++;
+      syncNow();
+    }, wait);
+    return () => clearTimeout(id);
+  }, [sync, online, syncNow]);
+
+  // Google Health copies of workouts finished offline go once the account is reachable again.
+  useEffect(() => {
+    if (pro && userId && online && sync.status === 'synced') retryExports(userId).catch(() => {});
+  }, [pro, userId, online, sync.status]);
 
   // The user's exercises (seed + their own), then the approved ones from the shared pool they don't have.
   const pool = useExercisePool();
@@ -356,8 +388,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AppContextValue>(
-    () => ({ ...data, exercises, routines, ready, sync, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples }),
-    [data, exercises, routines, ready, sync, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples],
+    () => ({ ...data, exercises, routines, ready, sync, online, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples }),
+    [data, exercises, routines, ready, sync, online, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -333,6 +333,11 @@ export const en: Record<StringKey, string> = {
   'settings.sync.error': 'Could not save to the cloud. Your data is still on this device and it will try again on its own.',
   'settings.sync.off': 'Preview mode: data is saved on this device only.',
   'settings.sync.now': 'Sync now',
+  'settings.sync.offline': 'No internet. Everything is saved on this phone and goes up to your account when you are back online.',
+  'offline.offline': 'No internet. Your workouts are saved and upload when you are back online.',
+  'offline.uploading': 'Uploading your workouts…',
+  'offline.done': 'Uploaded',
+  'offline.needed': 'This needs internet. You can keep training: everything is saved and uploads when the connection is back.',
   'settings.about': 'SadBarz · web prototype v0.1',
 
   'voice.round': 'Round {n}',

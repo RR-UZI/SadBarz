@@ -63,7 +63,7 @@ export function WorkoutHeartCard({ workout: w }: { workout: Workout }) {
     if (!pro) return;
     load(false);
     // in case saving it in Google Health didn't go through when it was finished (the server saves it once)
-    exportToGoogle(w);
+    if (user) exportToGoogle(w, user.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pro, w.id]);
 
