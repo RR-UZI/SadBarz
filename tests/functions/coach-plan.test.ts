@@ -201,3 +201,98 @@ describe("each workout's heart rate", () => {
     expect(ask).toContain('heart in a workout of recentWorkouts is what their watch measured during it');
   });
 });
+
+describe('learning from each athlete', () => {
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
+  const routine = (reps: number) => ({
+    id: 'rt_1',
+    name: 'Lunes · Fuerza',
+    blocks: [{ title: 'Fuerza', format: 'sets', items: [], rows: [{ sets: 4, restSec: 120, items: [{ exerciseId: 'ex_pull', reps, weightKg: 10 }] }], rounds: 1 }],
+  });
+  const saved = (reps: number, learned?: string) => ({ summary: 'Fuerza con lastre.', progression: 'Sube 1 rep.', ...(learned ? { learned } : {}), days: [{ day: 0, routine: routine(reps) }] });
+
+  beforeEach(() => {
+    const startedAt = ago(5).getTime();
+    fake.tables.coach_plans = [
+      {
+        id: 'p-prev',
+        user_id: 'u1',
+        status: 'approved',
+        weeks: 2,
+        start_date: ago(14).toISOString().slice(0, 10),
+        created_at: ago(15).toISOString(),
+        updated_at: ago(15).toISOString(),
+        input: {},
+        plan: saved(6, '- Aguanta bien 4 series pesadas.'),
+        approved_plan: saved(5),
+        review_note: null,
+      },
+    ];
+    fake.tables.user_data = [
+      {
+        user_id: 'u1',
+        data: {
+          workouts: [
+            {
+              id: 'wo_1',
+              startedAt,
+              finishedAt: startedAt + 3_600_000,
+              routineId: 'plan_p-prev_0',
+              routineName: 'Lunes · Fuerza',
+              blocks: [{ title: 'Fuerza', format: 'sets', status: 'done', durationSec: 900, entries: [], feel: 'hard', note: 'me molestó el hombro' }],
+            },
+          ],
+        },
+      },
+    ];
+  });
+
+  it('writes plans with Opus 5.6', async () => {
+    claude.answer = () => textMessage(JSON.stringify(PLAN));
+    await call({ ...ASK, checkIn: { lastPlan: 'hard', note: 'Muy pesado' } });
+    await settle();
+    expect(claude.calls[0].model).toBe('claude-opus-5-6');
+  });
+
+  it('gives the coach how the last plan went, what Uzi changed in it and what works for the athlete', async () => {
+    claude.answer = () => textMessage(JSON.stringify(PLAN));
+    await call(ASK);
+    await settle();
+    const row = fake.tables.coach_plans.find((r) => r.id !== 'p-prev') as { input: Record<string, unknown> };
+    const history = row.input.planHistory as Record<string, unknown>[];
+    expect(history).toHaveLength(1);
+    expect(history[0].results).toEqual([{ day: 'Lunes · Fuerza', done: '1/2', blocksDone: '1/1', feel: { hard: 1 }, notes: ['Fuerza: me molestó el hombro'] }]);
+    expect(history[0].uziChanged).toEqual([
+      'Lunes · Fuerza: Fuerza · sets 4x [Pull ups 6 +10kg] rest 120s -> Fuerza · sets 4x [Pull ups 5 +10kg] rest 120s',
+    ]);
+    expect(row.input.whatWorks).toBe('- Aguanta bien 4 series pesadas.');
+    expect(row.input.longTerm).toEqual([expect.objectContaining({ sessions: 1, minutes: 60, blocksDone: '1/1' })]);
+    expect(JSON.stringify(claude.calls[0])).toContain('Start the summary with a short review of the last plan');
+  });
+
+  it('keeps what the coach learned about the athlete with the new plan', async () => {
+    claude.answer = () => textMessage(JSON.stringify({ ...PLAN, learned: '- Menos volumen de jalón: el hombro.' }));
+    await call(ASK);
+    await settle();
+    const row = fake.tables.coach_plans.find((r) => r.id !== 'p-prev') as { status: string; plan: { learned: string } };
+    expect(row.status).toBe('review');
+    expect(row.plan.learned).toBe('- Menos volumen de jalón: el hombro.');
+  });
+
+  it('asks again once when the answer does not fit the plan shape', async () => {
+    let n = 0;
+    claude.answer = () => (++n === 1 ? textMessage('', 'schema_enforcement_failed') : textMessage(JSON.stringify(PLAN)));
+    await call(ASK);
+    await settle();
+    expect(claude.calls).toHaveLength(2);
+    expect(fake.tables.coach_plans.find((r) => r.id !== 'p-prev')).toMatchObject({ status: 'review' });
+  });
+
+  it('fails the plan when it still does not fit', async () => {
+    claude.answer = () => textMessage('', 'schema_enforcement_failed');
+    await call(ASK);
+    await settle();
+    expect(claude.calls).toHaveLength(2);
+    expect(fake.tables.coach_plans.find((r) => r.id !== 'p-prev')).toMatchObject({ status: 'failed', error: 'stop_reason schema_enforcement_failed' });
+  });
+});
