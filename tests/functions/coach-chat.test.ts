@@ -94,6 +94,20 @@ describe('an answer', () => {
     expect(res.json.id).toBe(fake.tables.coach_messages[1].id);
   });
 
+  it('answers on Haiku with the calisthenics knowledge in the cached part, and no fallbacks', async () => {
+    await call({ message: '¿Cómo saco el muscle up?' });
+    const ask = claude.calls[0] as { model: string; fallbacks?: unknown; betas?: unknown; system: { text: string; cache_control?: unknown }[] };
+    expect(ask.model).toBe('claude-haiku-5-5');
+    expect(ask.fallbacks).toBeUndefined(); // Haiku has no server-side fallback
+    expect(ask.betas).toBeUndefined();
+    // The coach and its knowledge are one block, the same for every athlete, cached; the athlete comes after it.
+    expect(ask.system[0].cache_control).toEqual({ type: 'ephemeral' });
+    expect(ask.system[0].text).toContain('## Your calisthenics knowledge');
+    expect(ask.system[0].text).toContain('Muscle up (bar): prerequisites');
+    expect(ask.system[0].text).not.toContain('The athlete: Uzi');
+    expect(ask.system[1].text).toContain('The athlete: Uzi');
+  });
+
   it('allows 30 messages a day, and admins have no limit', async () => {
     fake.tables.coach_messages = Array.from({ length: 30 }, (_, i) => ({ user_id: 'u1', role: 'user', content: `m${i}`, created_at: iso(Date.now() - HOUR) }));
     expect(await call({ message: 'hi' })).toEqual({ status: 429, json: { error: 'limit' } });
@@ -249,6 +263,12 @@ describe('check-in after new workouts', () => {
     expect(res.json).toMatchObject({ message: { content: LEARNED.message } });
     expect(fake.tables.coach_notes[0]).toMatchObject({ notes: LEARNED.notes, learning_at: null, learned_until: (fake.tables.user_data[0].data as { workouts: { finishedAt: number }[] }).workouts[0].finishedAt });
     expect(fake.tables.coach_messages.map((m) => [m.role, m.content])).toEqual([['assistant', LEARNED.message]]);
+  });
+
+  it('learns on Sonnet, since every plan reads its notes', async () => {
+    claude.answer = () => textMessage(JSON.stringify(LEARNED));
+    await call({ checkIn: true });
+    expect((claude.calls[0] as { model: string }).model).toBe('claude-sonnet-5-5');
   });
 
   it('runs one check-in at a time', async () => {
