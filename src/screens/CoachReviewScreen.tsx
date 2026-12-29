@@ -9,6 +9,7 @@ import { useT, type StringKey } from '../i18n';
 import {
   approvePlan,
   checkPlans,
+  deletePlan,
   loadPlan,
   onPlansChanged,
   plansChanged,
@@ -21,6 +22,7 @@ import {
   type ReviewItem,
   type ReviewPlan,
 } from '../lib/coach';
+import { confirm } from '../lib/confirm';
 import { useNav } from '../navigation';
 import { useApp } from '../store/AppStore';
 import { useAuth } from '../store/Auth';
@@ -237,6 +239,26 @@ export function CoachPlanScreen({ id }: { id: string }) {
     refresh();
   };
 
+  const remove = () =>
+    confirm(
+      t(plan.status === 'approved' ? 'review.deleteConfirmApproved' : 'review.deleteConfirm'),
+      async () => {
+        setBusy(true);
+        setProblem(null);
+        try {
+          await deletePlan(plan.id);
+          edits.delete(id);
+          plansChanged();
+          nav.pop();
+        } catch (e) {
+          setProblem(`${t('review.deleteError')} ${e instanceof Error ? e.message : ''}`.trim());
+          setBusy(false);
+        }
+      },
+      t('review.delete'),
+      t('common.cancel'),
+    );
+
   return (
     <Screen
       title={plan.name || plan.email || t('review.athlete')}
@@ -376,6 +398,13 @@ export function CoachPlanScreen({ id }: { id: string }) {
           ))}
         </>
       ) : null}
+
+      {problem && !canReview && !(canFix && edited) ? (
+        <Txt variant="small" color={colors.danger} style={{ marginTop: space.md }}>
+          {problem}
+        </Txt>
+      ) : null}
+      <Button label={t('review.delete')} variant="danger" style={{ marginTop: space.xl }} onPress={remove} disabled={busy} />
     </Screen>
   );
 }

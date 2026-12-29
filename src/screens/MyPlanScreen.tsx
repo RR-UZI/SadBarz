@@ -1,7 +1,7 @@
 // Mi plan: the athlete's approved coach plan. Today's routine with a Start
 // button, the week's training days, and how far into the plan they are.
 // The Home card shows today's part; the screen shows any day of the week.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { HeroCard } from '../components/HeroCard';
@@ -11,6 +11,7 @@ import { useT, type StringKey } from '../i18n';
 import { cachedPlan, myPlan, onPlansChanged, planTiming, type MyPlan } from '../lib/coach';
 import { useLocalPlan, withDay } from '../lib/planText';
 import { weekday } from '../lib/profile';
+import { isDeload, planDayOf, planForWeek } from '../lib/progression';
 import { isoDay } from '../lib/records';
 import { startOfWeek } from '../lib/util';
 import { useNav } from '../navigation';
@@ -45,12 +46,15 @@ export function useMyPlan() {
     };
   }, [userId]);
   // Exercises the coach created for the plan exist only in his account: add them here so the routines show their names.
-  const { exercises, addExercise, settings } = useApp();
+  const { exercises, addExercise, settings, workouts } = useApp();
   useEffect(() => {
     plan?.exercises?.filter((e) => !exercises.some((x) => x.id === e.id)).forEach(addExercise);
   }, [plan, exercises, addExercise]);
   // Shown in the app's language (the coach wrote it in the language the app had when it was asked for).
-  return useLocalPlan(plan, settings.language);
+  const local = useLocalPlan(plan, settings.language);
+  // At this week's numbers: the weekly steps go up by themselves from the workouts done (lib/progression).
+  const today = isoDay(Date.now());
+  return useMemo(() => (local ? planForWeek(local, workouts, today) : local), [local, workouts, today]);
 }
 
 /** A routine of the athlete's real plan, as Home and Rutinas list it. */
@@ -75,14 +79,7 @@ export function usePlanRoutines(): PlanRoutine[] {
   return [...coach, ...fromCodes];
 }
 
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-/**
- * The plan days (0 = Monday) done this week. Each workout since Monday counts for one day: the day whose
- * routine it ran, else the day whose routine has the same name, else (a routine from any version of the
- * coach plan) the day it was done on. When Uzi approves a change to the plan, its routines get new ids,
- * so workouts done before the change still count.
- */
+/** The plan days (0 = Monday) done this week. Each workout since Monday counts for one day (see planDayOf). */
 function useDoneDays(plan: MyPlan | null | undefined): Set<number> {
   const { workouts } = useApp();
   const done = new Set<number>();
@@ -90,11 +87,8 @@ function useDoneDays(plan: MyPlan | null | undefined): Set<number> {
   const monday = startOfWeek(Date.now());
   for (const w of workouts) {
     if (w.startedAt < monday) continue;
-    const day =
-      plan.days.find((d) => d.routine.id === w.routineId) ??
-      plan.days.find((d) => sameName(d.routine.name, w.routineName)) ??
-      (w.routineId?.startsWith('rt_coach_') ? plan.days.find((d) => d.day === weekday(new Date(w.startedAt))) : undefined);
-    if (day) done.add(day.day);
+    const day = planDayOf(plan, w);
+    if (day != null) done.add(day);
   }
   return done;
 }
@@ -252,6 +246,11 @@ export function MyPlanScreen() {
       <Txt color={timing.phase === 'ended' ? colors.warn : colors.accentInk} style={{ fontWeight: '700' }}>
         {status}
       </Txt>
+      {timing.phase === 'active' && isDeload(plan, timing.week) ? (
+        <Txt variant="small" color={colors.muted} style={{ marginTop: space.xs }}>
+          {t('myPlan.deload')}
+        </Txt>
+      ) : null}
 
       <Row style={{ justifyContent: 'space-between', marginTop: space.lg }}>
         {[0, 1, 2, 3, 4, 5, 6].map((d) => {
@@ -337,6 +336,11 @@ export function MyPlanScreen() {
         <Card style={{ marginTop: space.xl }}>
           <Txt variant="label">{t('myPlan.progression')}</Txt>
           <Txt style={{ marginTop: space.sm }}>{plan.progression}</Txt>
+          {plan.days.some((d) => d.routine.blocks.some((b) => b.weeklyRounds || [...b.items, ...b.rows.flatMap((r) => r.items)].some((it) => it.weekly))) ? (
+            <Txt variant="small" color={colors.muted} style={{ marginTop: space.sm }}>
+              {t('myPlan.autoProgress')}
+            </Txt>
+          ) : null}
         </Card>
       ) : null}
     </Screen>

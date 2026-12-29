@@ -11,7 +11,7 @@ import { clock } from '../lib/util';
 import { useNav } from '../navigation';
 import { useApp } from '../store/AppStore';
 import { colors, space } from '../theme';
-import type { Block, Routine } from '../types';
+import type { Block, Routine, WeekChange } from '../types';
 import { usePlanRoutines } from './MyPlanScreen';
 
 export function RoutinesScreen() {
@@ -107,6 +107,17 @@ export function BlockSummary({ block, index, names }: { block: Block; index?: nu
   const { exerciseById } = useApp();
   const dur = blockDurationSec(block);
   const turns = itemTurns(block);
+  // Coach plans: how this week differs from last week ("↑ +2.5 kg", "= same as last week"), see lib/progression.
+  const changed = (c?: WeekChange) => {
+    if (!c) return '';
+    if (c.held) return `= ${t('myPlan.same')}`;
+    const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
+    const parts = [c.kg ? `${sign(c.kg)} kg` : '', c.reps ? `${sign(c.reps)} reps` : '', c.seconds ? `${sign(c.seconds)}"` : '', c.rounds ? `${sign(c.rounds)} ${t('common.rounds')}` : ''].filter(Boolean);
+    const up = (c.kg ?? 0) + (c.reps ?? 0) + (c.seconds ?? 0) + (c.rounds ?? 0) > 0;
+    return parts.length ? `${up ? '↑' : '↓'} ${parts.join(' ')} ${t('myPlan.thisWeek')}` : '';
+  };
+  const tags =
+    block.format === 'sets' ? block.rows.map((r) => r.items.map((it) => changed(it.change)).filter(Boolean).join(' · ')) : block.items.map((it) => changed(it.change));
   const lines =
     block.format === 'sets'
       ? block.rows.map(
@@ -139,9 +150,19 @@ export function BlockSummary({ block, index, names }: { block: Block; index?: nu
           {block.format === 'emom' && block.perRound === 'rotate' ? ` · ${t('block.perRound.rotate').toLowerCase()}` : ''}
         </Txt>
       ) : null}
+      {block.change ? (
+        <Txt variant="small" color={block.change.held ? colors.muted : colors.accent} style={{ fontWeight: '700' }}>
+          {changed(block.change)}
+        </Txt>
+      ) : null}
       {lines.map((l, i) => (
         <Txt key={i} variant="small" color={colors.muted}>
           {l}
+          {tags[i] ? (
+            <Txt variant="small" color={tags[i].startsWith('=') ? colors.faint : colors.accent} style={{ fontWeight: '700' }}>
+              {`   ${tags[i]}`}
+            </Txt>
+          ) : null}
         </Txt>
       ))}
       {block.note ? (
