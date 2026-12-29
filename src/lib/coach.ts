@@ -108,6 +108,8 @@ export interface CoachPlan {
   progression: string;
   /** Deload weeks (1 = the first week): the app lowers the volume those weeks (lib/progression). */
   deloadWeeks?: number[];
+  /** A plan written before the weekly steps: the server already read its progression into steps (see askForSteps). */
+  stepsAdded?: boolean;
   days: { day: number; routine: Routine }[];
 }
 
@@ -289,6 +291,7 @@ export interface MyPlan {
   progression: string;
   /** Deload weeks (1 = the first week). */
   deloadWeeks?: number[];
+  stepsAdded?: boolean;
   /** One routine per training day (0 = Monday), in day order. */
   days: { day: number; routine: Routine }[];
   /** Exercises the routines use that may not be in this athlete's app (ones the coach created). */
@@ -321,6 +324,7 @@ function toMyPlan(row: {
     startDate: row.start_date ?? row.created_at.slice(0, 10),
     progression: plan.progression ?? '',
     ...(plan.deloadWeeks?.length ? { deloadWeeks: plan.deloadWeeks } : {}),
+    ...(plan.stepsAdded ? { stepsAdded: true } : {}),
     days: [...plan.days]
       .sort((a, b) => a.day - b.day)
       // A stable id per plan and day, so the workouts done can be matched to the plan's days.
@@ -355,10 +359,31 @@ export async function myPlan(userId: string): Promise<MyPlan | null> {
     .maybeSingle();
   if (error) return cachedPlan(userId);
   const plan = data ? toMyPlan(data) : null;
+  if (plan) askForSteps(plan);
   memo.set(userId, plan);
   if (plan) AsyncStorage.setItem(myPlanKey(userId), JSON.stringify(plan)).catch(() => {});
   else AsyncStorage.removeItem(myPlanKey(userId)).catch(() => {});
   return plan;
+}
+
+const hasSteps = (plan: MyPlan) =>
+  plan.days.some((d) => d.routine.blocks.some((b) => b.weeklyRounds || [...b.items, ...b.rows.flatMap((r) => r.items)].some((it) => it.weekly)));
+const askedSteps = new Set<string>();
+
+/**
+ * A plan approved before the app applied the weekly progression has it only as a sentence. Once per plan the app
+ * asks coach-plan to read that sentence into weekly steps (saved in the plan), then loads the plan again.
+ */
+function askForSteps(plan: MyPlan) {
+  if (!supabase || plan.stepsAdded || !plan.progression.trim() || hasSteps(plan) || askedSteps.has(plan.id)) return;
+  if (planTiming(plan, isoDay(Date.now())).phase === 'ended') return;
+  askedSteps.add(plan.id);
+  supabase.functions
+    .invoke('coach-plan', { body: { addSteps: plan.id } })
+    .then(({ data, error }) => {
+      if (!error && (data as { added?: number } | null)?.added) plansChanged();
+    })
+    .catch(() => {});
 }
 
 export type PlanPhase = 'upcoming' | 'active' | 'ended';
