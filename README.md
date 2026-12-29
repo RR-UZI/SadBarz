@@ -117,7 +117,7 @@ Setup, once:
    Then `supabase/migrations/20261030000000_code_routine_updates.sql` (routines from codes follow the plan).
    Then `supabase/migrations/20261103000000_plan_athletes.sql` (the review list shows who asked: their name and email).
    Then `supabase/migrations/20261105000000_exercise_pool.sql` (the shared exercise pool, see below).
-   Then `supabase/migrations/20261106000000_coach_chat.sql` (the Coach tab's chat, see below), then `supabase/migrations/20261111000000_coach_plan_changes.sql` (plan changes proposed in the chat), then `supabase/migrations/20261112000000_coach_notes.sql` (the coach's notes on each athlete).
+   Then `supabase/migrations/20261106000000_coach_chat.sql` (the Coach tab's chat, see below), then `supabase/migrations/20261111000000_coach_plan_changes.sql` (plan changes proposed in the chat), then `supabase/migrations/20261112000000_coach_notes.sql` (the coach's notes on each athlete). Then `supabase/migrations/20261229000000_delete_plans.sql` (lets admins delete a plan: **Eliminar plan** at the bottom of a plan in the review).
 2. **Edge Functions → Secrets**: `ANTHROPIC_API_KEY` (never in the app or the repo).
 3. **Edge Functions → Deploy a new function → Via Editor**, name it `coach-plan`, paste `supabase/functions/coach-plan/index.ts`, deploy. The function checks the athlete's session itself, so if every call fails with "Invalid JWT" (projects on the new signing keys), turn "Verify JWT" off for it. With the Supabase CLI instead: `supabase functions deploy coach-plan`.
 

@@ -258,6 +258,14 @@ function withCoachExercises(plan: ReviewPlan, week: CoachPlan | null, mine: Exer
   return extra.length ? { input: { ...plan.input, exercises: [...(plan.input.exercises ?? []), ...extra] } } : null;
 }
 
+/** Delete a plan for good (admins only). Throws when nothing was deleted, e.g. before the delete migration was run. */
+export async function deletePlan(id: string): Promise<void> {
+  if (!supabase) return;
+  const { data, error } = await supabase.from('coach_plans').delete().eq('id', id).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('not deleted');
+}
+
 /** Send it back with a note: the coach writes it again following the note. */
 export async function sendBack(id: string, note: string, exercises: Exercise[]): Promise<AskResult> {
   if (!supabase) return { ok: true };
