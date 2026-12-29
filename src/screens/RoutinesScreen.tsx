@@ -151,7 +151,7 @@ export function BlockSummary({ block, index, names }: { block: Block; index?: nu
         </Txt>
       ) : null}
       {block.change ? (
-        <Txt variant="small" color={block.change.held ? colors.muted : colors.accent} style={{ fontWeight: '700' }}>
+        <Txt variant="small" color={block.change.held ? colors.muted : colors.accentInk} style={{ fontWeight: '700' }}>
           {changed(block.change)}
         </Txt>
       ) : null}
@@ -159,7 +159,7 @@ export function BlockSummary({ block, index, names }: { block: Block; index?: nu
         <Txt key={i} variant="small" color={colors.muted}>
           {l}
           {tags[i] ? (
-            <Txt variant="small" color={tags[i].startsWith('=') ? colors.faint : colors.accent} style={{ fontWeight: '700' }}>
+            <Txt variant="small" color={tags[i].startsWith('=') ? colors.faint : colors.accentInk} style={{ fontWeight: '700' }}>
               {`   ${tags[i]}`}
             </Txt>
           ) : null}
