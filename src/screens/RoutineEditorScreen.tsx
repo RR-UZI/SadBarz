@@ -73,7 +73,7 @@ export function RoutineEditorScreen({ id, draft: given, onSave }: { id?: string;
             <Card key={b.id} style={open ? { borderColor: colors.accent } : undefined}>
               <Pressable onPress={() => setOpenId(open ? null : b.id)}>
                 {open ? (
-                  <Txt variant="label" color={colors.accent}>
+                  <Txt variant="label" color={colors.accentInk}>
                     #{i + 1} {b.title || ''}
                   </Txt>
                 ) : (

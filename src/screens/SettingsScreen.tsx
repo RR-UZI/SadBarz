@@ -10,6 +10,7 @@ import { sounds, unlockAudio } from '../lib/sound';
 import { useNav } from '../navigation';
 import { useApp } from '../store/AppStore';
 import { useAuth } from '../store/Auth';
+import { useTheme } from '../store/Theme';
 import { colors, space } from '../theme';
 import type { Settings } from '../types';
 
@@ -18,6 +19,7 @@ export function SettingsScreen() {
   const nav = useNav();
   const { settings, updateSettings, reloadExamples, sync, syncNow, online, avatar } = useApp();
   const { user, mode, signOut, setPlanView } = useAuth();
+  const theme = useTheme();
   const [reloaded, setReloaded] = useState(false);
   const set = (patch: Partial<Settings>) => updateSettings(patch);
 
@@ -33,7 +35,7 @@ export function SettingsScreen() {
                 {user?.email}
               </Txt>
             </View>
-            <Txt variant="small" color={colors.accent}>
+            <Txt variant="small" color={colors.accentInk}>
               {t('profile.open')} ›
             </Txt>
           </Row>
@@ -64,7 +66,7 @@ export function SettingsScreen() {
 
       <Section title={t('settings.plan')}>
         <Card>
-          <Txt style={{ fontWeight: '800', fontSize: 17 }} color={user?.plan === 'pro' ? colors.accent : colors.text}>
+          <Txt style={{ fontWeight: '800', fontSize: 17 }} color={user?.plan === 'pro' ? colors.accentInk : colors.text}>
             {user?.plan === 'pro' ? t('settings.planPro') : t('settings.planFree', { n: FREE_ROUTINE_LIMIT })}
           </Txt>
         </Card>
@@ -100,6 +102,21 @@ export function SettingsScreen() {
             { value: 'en', label: 'English' },
           ]}
         />
+      </Section>
+
+      <Section title={t('settings.theme')}>
+        <Segmented
+          value={theme.mode}
+          onChange={theme.setMode}
+          options={[
+            { value: 'auto', label: t('settings.themeAuto') },
+            { value: 'day', label: t('settings.themeDay') },
+            { value: 'night', label: t('settings.themeNight') },
+          ]}
+        />
+        <Txt variant="tiny" color={colors.muted} style={{ marginTop: 6 }}>
+          {t('settings.themeHelp')}
+        </Txt>
       </Section>
 
       <Section title={t('settings.timer')}>

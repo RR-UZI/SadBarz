@@ -36,7 +36,7 @@ export function RoutinesScreen() {
         <Pressable accessibilityRole="button" onPress={() => showPro('info')} style={{ marginTop: space.sm }}>
           <Txt variant="small" color={limit.canAdd ? colors.muted : colors.warn} style={{ textAlign: 'center' }}>
             {t('routines.limitCount', { used: limit.used, limit: limit.limit })}
-            <Txt variant="small" color={colors.accent} style={{ fontWeight: '700' }}>{`  ·  ${t('settings.seePro')}`}</Txt>
+            <Txt variant="small" color={colors.accentInk} style={{ fontWeight: '700' }}>{`  ·  ${t('settings.seePro')}`}</Txt>
           </Txt>
         </Pressable>
       ) : null}
@@ -60,7 +60,7 @@ export function RoutinesScreen() {
           <Pressable accessibilityRole="button" onPress={() => setShowExamples((v) => !v)} hitSlop={8}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Txt variant="label">{t('routines.examples', { n: examples.length })}</Txt>
-              <Txt color={colors.accent} style={{ fontWeight: '700' }}>
+              <Txt color={colors.accentInk} style={{ fontWeight: '700' }}>
                 {showExamples ? t('routines.hideExamples') : t('routines.showExamples')}
               </Txt>
             </Row>
@@ -134,7 +134,7 @@ export function BlockSummary({ block, index, names }: { block: Block; index?: nu
         {dur > 0 && block.format !== 'sets' && block.format !== 'amrap' && block.format !== 'fortime' ? <Txt variant="small" color={colors.muted}>{clock(dur)}</Txt> : null}
       </Row>
       {block.title ? (
-        <Txt variant="small" color={colors.accent}>
+        <Txt variant="small" color={colors.accentInk}>
           {formatLabel(block, t('common.rounds'), t('common.sets'), t('common.cap'), t('block.format.circuit'))}
           {block.format === 'emom' && block.perRound === 'rotate' ? ` · ${t('block.perRound.rotate').toLowerCase()}` : ''}
         </Txt>

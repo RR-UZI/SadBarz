@@ -21,7 +21,7 @@ export function ActiveWorkoutCard({ routineId }: { routineId?: string }) {
   const where = active.phase.kind === 'summary' ? t('active.finished') : t('active.where', { n: Math.min(active.index + 1, total), total, done });
   return (
     <Card style={{ borderColor: colors.accent, marginBottom: space.lg }}>
-      <Txt variant="label" color={colors.accent}>
+      <Txt variant="label" color={colors.accentInk}>
         {t('active.title')}
       </Txt>
       <Txt style={{ fontWeight: '800', marginTop: 4 }} numberOfLines={1}>

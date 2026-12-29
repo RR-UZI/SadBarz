@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '../i18n';
 import { clampInt } from '../lib/util';
 import { useNav } from '../navigation';
-import { colors, font, radius, space } from '../theme';
+import { colors, font, fonts, radius, space, themed } from '../theme';
 import { LogoMark } from './Logo';
 
 export function Screen({
@@ -42,15 +42,21 @@ export function Screen({
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {(title || onBack || right || mark) && (
+      {mark && !onBack ? (
+        // Main tabs (design M): the tab's name big on the left, its buttons on the right.
+        <View style={[styles.header, { height: 64, paddingHorizontal: space.lg }]}>
+          <Text style={styles.tabTitle} numberOfLines={1}>
+            {title}
+          </Text>
+          <View style={{ alignItems: 'flex-end' }}>{right}</View>
+        </View>
+      ) : (title || onBack || right) && (
         <View style={styles.header}>
           <View style={styles.headerSide}>
             {onBack ? (
               <Pressable onPress={onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn}>
                 <Text style={styles.backText}>‹</Text>
               </Pressable>
-            ) : mark ? (
-              <HomeMark />
             ) : null}
           </View>
           <Text style={styles.headerTitle} numberOfLines={1}>
@@ -102,20 +108,20 @@ export function Button({
   flex?: boolean;
 }) {
   const bg: Record<ButtonVariant, string> = {
-    primary: colors.accent,
-    secondary: colors.surface2,
+    primary: colors.btn,
+    secondary: colors.surface,
     ghost: 'transparent',
     danger: 'transparent',
-    rest: colors.rest,
+    rest: '#111111',
   };
   const fg: Record<ButtonVariant, string> = {
-    primary: colors.accentText,
+    primary: colors.btnText,
     secondary: colors.text,
-    ghost: colors.muted,
+    ghost: colors.text,
     danger: colors.danger,
-    rest: '#fff',
+    rest: colors.accent,
   };
-  const pad = size === 'lg' ? 18 : size === 'sm' ? 8 : 13;
+  const pad = size === 'lg' ? 18 : size === 'sm' ? 9 : 14;
   return (
     <Pressable
       onPress={onPress}
@@ -125,12 +131,12 @@ export function Button({
         styles.button,
         { backgroundColor: bg[variant], paddingVertical: pad, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
         variant === 'danger' && { borderWidth: 1, borderColor: colors.danger },
-        variant === 'ghost' && { borderWidth: 1, borderColor: colors.border },
+        (variant === 'ghost' || variant === 'secondary') && { borderWidth: 1, borderColor: colors.border },
         flex && { flex: 1 },
         style,
       ]}
     >
-      <Text style={[styles.buttonText, { color: fg[variant], fontSize: size === 'lg' ? 18 : size === 'sm' ? 14 : 16 }]}>{label}</Text>
+      <Text style={[styles.buttonText, { color: fg[variant], fontSize: size === 'lg' ? 20 : size === 'sm' ? 15 : 17, textAlign: 'center' }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -261,7 +267,7 @@ export function Select<T extends string>({
                 }}
                 style={({ pressed }) => [styles.selectOption, (active || pressed) && { backgroundColor: colors.surface2 }]}
               >
-                <Text style={{ color: active ? colors.accent : o.value ? colors.text : colors.faint, fontSize: font.body, fontWeight: active ? '700' : '400' }}>{o.label}</Text>
+                <Text style={{ color: active ? colors.accentInk : o.value ? colors.text : colors.faint, fontSize: font.body, fontWeight: active ? '700' : '400' }}>{o.label}</Text>
               </Pressable>
             );
           })}
@@ -399,82 +405,80 @@ export function Divider() {
 
 export function Badge({ label, color = colors.surface2, textColor = colors.muted }: { label: string; color?: string; textColor?: string }) {
   return (
-    <View style={{ backgroundColor: color, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 }}>
-      <Text style={{ color: textColor, fontSize: font.tiny, fontWeight: '700' }}>{label}</Text>
+    <View style={{ backgroundColor: color, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}>
+      <Text style={{ color: textColor, fontSize: 12, fontFamily: fonts.display, letterSpacing: 1.2, textTransform: 'uppercase' }}>{label}</Text>
     </View>
   );
 }
 
-export const styles = StyleSheet.create({
+export const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   fill: { flex: 1 },
   header: {
-    height: 56,
+    height: 58,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: space.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    paddingHorizontal: space.md,
   },
-  headerSide: { width: 96, justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
-  backBtn: { paddingHorizontal: 8, paddingVertical: 2 },
-  backText: { color: colors.text, fontSize: 34, lineHeight: 36, fontWeight: '300' },
-  scrollContent: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: 120, alignItems: 'center' },
+  headerSide: { width: 112, justifyContent: 'center' },
+  tabTitle: { flex: 1, color: colors.text, fontSize: 40, lineHeight: 44, fontFamily: fonts.display, textTransform: 'uppercase' },
+  headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 15, fontFamily: fonts.display, letterSpacing: 2, textTransform: 'uppercase' },
+  backBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  backText: { color: colors.text, fontSize: 30, lineHeight: 32, fontWeight: '400', marginTop: -3 },
+  scrollContent: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 120, alignItems: 'center' },
   contentWidth: { width: '100%', maxWidth: 640, alignSelf: 'center' },
   footer: {
     paddingHorizontal: space.lg,
     paddingTop: space.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
     backgroundColor: colors.bg,
   },
-  button: { borderRadius: radius.md, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontWeight: '800', letterSpacing: 0.3 },
+  button: { borderRadius: 16, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+  buttonText: { fontFamily: fonts.display, letterSpacing: 1.2, textTransform: 'uppercase' },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: space.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.surface,
   },
-  t_title: { color: colors.text, fontSize: font.title, fontWeight: '800' },
-  t_h2: { color: colors.text, fontSize: font.h2, fontWeight: '800' },
+  t_title: { color: colors.text, fontSize: font.title, fontFamily: fonts.display, textTransform: 'uppercase', lineHeight: font.title * 1.05 },
+  t_h2: { color: colors.text, fontSize: font.h2, fontFamily: fonts.display, lineHeight: font.h2 * 1.15 },
   t_body: { color: colors.text, fontSize: font.body },
   t_small: { color: colors.text, fontSize: font.small },
   t_tiny: { color: colors.text, fontSize: font.tiny },
-  t_label: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' },
+  t_label: { color: colors.muted, fontSize: 13, fontFamily: fonts.bold, letterSpacing: 1.8, textTransform: 'uppercase' },
   segmented: {
     flexDirection: 'row',
     backgroundColor: colors.surface2,
     borderRadius: radius.md,
-    padding: 3,
-    gap: 3,
+    padding: 4,
+    gap: 4,
     flexWrap: 'wrap',
   },
   segment: { flexGrow: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: radius.sm, alignItems: 'center' },
   segmentActive: { backgroundColor: colors.accent },
-  segmentText: { color: colors.muted, fontWeight: '700', fontSize: 14 },
+  segmentText: { color: colors.muted, fontFamily: fonts.display, fontSize: 15, letterSpacing: 0.8, textTransform: 'uppercase' },
   segmentTextActive: { color: colors.accentText },
   chip: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
   },
-  chipText: { color: colors.text, fontWeight: '700', fontSize: 13 },
+  chipText: { color: colors.text, fontFamily: fonts.display, fontSize: 15, letterSpacing: 0.6 },
   numberField: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface2,
-    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  stepBtn: { paddingHorizontal: 10, paddingVertical: 8 },
+  stepBtn: { paddingHorizontal: 12, paddingVertical: 8 },
   stepText: { color: colors.text, fontSize: 18, fontWeight: '700' },
-  numberInput: { color: colors.text, fontSize: 16, fontWeight: '700', textAlign: 'center', paddingVertical: 6 },
+  numberInput: { color: colors.text, fontSize: 20, fontFamily: fonts.display, textAlign: 'center', paddingVertical: 6 },
   suffix: { color: colors.muted, fontSize: 13, marginLeft: -4, marginRight: 2 },
   selectList: {
     marginTop: 6,
@@ -486,8 +490,8 @@ export const styles = StyleSheet.create({
   },
   selectOption: { paddingHorizontal: space.md, paddingVertical: 12 },
   input: {
-    backgroundColor: colors.surface2,
-    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     color: colors.text,
@@ -503,4 +507,4 @@ export const styles = StyleSheet.create({
     borderBottomColor: colors.border,
     gap: space.md,
   },
-});
+}));

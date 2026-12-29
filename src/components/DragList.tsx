@@ -216,7 +216,7 @@ export function DragList<T>({
             // touchAction keeps the browser from scrolling the page while a finger drags the grip.
             style={[{ paddingHorizontal: 6, paddingVertical: 2, cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none' }, { touchAction: 'none' } as object]}
           >
-            <Txt color={dragging ? colors.accent : colors.muted} style={{ fontSize: 20, lineHeight: 22 }}>
+            <Txt color={dragging ? colors.accentInk : colors.muted} style={{ fontSize: 20, lineHeight: 22 }}>
               ≡
             </Txt>
           </View>

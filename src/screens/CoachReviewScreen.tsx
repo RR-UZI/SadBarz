@@ -107,7 +107,7 @@ export function CoachReviewScreen() {
   return (
     <Screen title={t('review.title')} onBack={nav.pop}>
       {!list ? (
-        failed ? <Txt color={colors.danger}>{t('review.saveError')}</Txt> : <ActivityIndicator color={colors.accent} />
+        failed ? <Txt color={colors.danger}>{t('review.saveError')}</Txt> : <ActivityIndicator color={colors.accentInk} />
       ) : (
         <>
           <Section title={t('review.pending')}>
@@ -163,7 +163,7 @@ export function CoachPlanScreen({ id }: { id: string }) {
   if (plan === undefined) {
     return (
       <Screen title="" onBack={nav.pop}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accentInk} />
       </Screen>
     );
   }
@@ -298,7 +298,7 @@ export function CoachPlanScreen({ id }: { id: string }) {
         </Card>
       ) : null}
       {plan.status === 'approved' ? (
-        <Txt color={colors.accent} style={{ marginTop: space.md }}>
+        <Txt color={colors.accentInk} style={{ marginTop: space.md }}>
           {t('review.approvedNote')}
         </Txt>
       ) : null}
@@ -315,7 +315,7 @@ export function CoachPlanScreen({ id }: { id: string }) {
       ) : null}
       {plan.input.change ? (
         <Card style={{ marginTop: space.md, borderColor: colors.accent }}>
-          <Txt variant="label" color={colors.accent}>
+          <Txt variant="label" color={colors.accentInk}>
             {t('review.chatChange')}
           </Txt>
           <Txt style={{ marginTop: 4 }}>{plan.input.change.note}</Txt>
@@ -343,11 +343,11 @@ export function CoachPlanScreen({ id }: { id: string }) {
 
       {week ? (
         <>
-          <Section title={t('review.coach')} right={edited ? <Badge label={t('review.edited')} color={colors.accent} textColor={colors.accentText} /> : undefined}>
+          <Section title={t('review.coach')} right={edited ? <Badge label={t('review.edited')} color={colors.accentInk} textColor={colors.accentText} /> : undefined}>
             <Card>
               {week.summary ? <Txt>{week.summary}</Txt> : null}
               {week.progression ? (
-                <Txt variant="small" color={colors.accent} style={{ marginTop: space.sm }}>
+                <Txt variant="small" color={colors.accentInk} style={{ marginTop: space.sm }}>
                   {t('review.progression')}: {week.progression}
                 </Txt>
               ) : null}
@@ -448,7 +448,7 @@ export function ReviewHomeCard() {
     };
   }, []);
   return (
-    <Section title={t('review.title')} right={waiting ? <Badge label={String(waiting)} color={colors.accent} textColor={colors.accentText} /> : undefined}>
+    <Section title={t('review.title')} right={waiting ? <Badge label={String(waiting)} color={colors.accentInk} textColor={colors.accentText} /> : undefined}>
       <Card>
         <Txt>{waiting ? t('review.homeBody', { n: waiting }) : t('review.homeNone')}</Txt>
         <Button label={t('review.open')} size="sm" variant={waiting ? 'primary' : 'secondary'} style={{ marginTop: space.md }} onPress={() => nav.push({ name: 'coachReview' })} />
@@ -470,7 +470,7 @@ function CheckInCard({ checkIn: c }: { checkIn: PlanCheckIn }) {
   ];
   return (
     <Card style={{ marginTop: space.md, borderColor: colors.accent }}>
-      <Txt variant="label" color={colors.accent}>
+      <Txt variant="label" color={colors.accentInk}>
         {t('review.ci.title')}
       </Txt>
       {rows.map(([k, v]) => (

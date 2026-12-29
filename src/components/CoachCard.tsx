@@ -95,7 +95,7 @@ export function CoachCard() {
   if (status === undefined) {
     return (
       <Card>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accentInk} />
       </Card>
     );
   }
@@ -194,7 +194,7 @@ function PlanQuestions({
   );
   return (
     <View style={{ marginTop: space.md }}>
-      <Txt variant="label" color={colors.accent}>
+      <Txt variant="label" color={colors.accentInk}>
         {t('coach.ci.title')}
       </Txt>
       <Txt variant="small" color={colors.muted} style={{ marginTop: 4 }}>

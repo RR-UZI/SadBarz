@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { HeroCard } from '../components/HeroCard';
 import { longDate } from '../components/onboarding';
 import { Button, Card, Row, Screen, Txt } from '../components/ui';
 import { useT, type StringKey } from '../i18n';
@@ -120,29 +121,51 @@ export function MyPlanHomeCard() {
   const todays = plan.days.find((d) => d.day === today);
   const next = nextDay(plan, today);
   const open = () => nav.push({ name: 'myPlan' });
+  const header = (
+    <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
+      <Txt variant="label">{t('myPlan.title')}</Txt>
+      <Txt variant="small" color={colors.muted}>
+        {timing.phase === 'active' ? t('myPlan.week', { n: timing.week, total: plan.weeks }) : t('myPlan.weeksTotal', { n: plan.weeks })}
+      </Txt>
+    </Row>
+  );
+
+  // Today's routine: the big card at the top of Inicio.
+  if (timing.phase === 'active' && todays) {
+    return (
+      <View style={{ marginBottom: space.xl }}>
+        {header}
+        <HeroCard
+          tag={`${t('myPlan.today')} · ${t(`dayLong.${todays.day}` as StringKey)}`}
+          routine={todays.routine}
+          meta={t(timing.daysLeft === 1 ? 'myPlan.dayLeft' : 'myPlan.daysLeft', { n: timing.daysLeft })}
+          link={t('myPlan.open')}
+          onLink={open}
+          startLabel={t('myPlan.startToday')}
+          onStart={() => nav.push({ name: 'workout', routineId: todays.routine.id, routine: todays.routine })}
+          done={doneDays.has(todays.day) ? t('myPlan.doneToday') : undefined}
+        />
+      </View>
+    );
+  }
 
   return (
     // Sits above "This week" on Home, so it brings its own space below.
     <View style={{ marginBottom: space.xl }}>
-      <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-        <Txt variant="label">{t('myPlan.title')}</Txt>
-        <Txt variant="small" color={colors.muted}>
-          {timing.phase === 'active' ? t('myPlan.week', { n: timing.week, total: plan.weeks }) : t('myPlan.weeksTotal', { n: plan.weeks })}
-        </Txt>
-      </Row>
+      {header}
       <Card onPress={open} style={timing.phase === 'ended' ? undefined : { borderColor: colors.accent }}>
         {timing.phase === 'ended' ? (
           <Txt color={colors.muted}>{t('myPlan.endedHome', { date: longDate(timing.endDate, settings.language) })}</Txt>
         ) : timing.phase === 'upcoming' ? (
           <>
-            <Txt variant="label" color={colors.accent}>
+            <Txt variant="label" color={colors.accentInk}>
               {t('myPlan.startsOn', { date: longDate(plan.startDate, settings.language) })}
             </Txt>
             <Txt style={{ fontWeight: '700', marginTop: space.sm }}>{plan.days[0].routine.name}</Txt>
           </>
         ) : todays ? (
           <>
-            <Txt variant="label" color={colors.accent}>
+            <Txt variant="label" color={colors.accentInk}>
               {t('myPlan.today')}
             </Txt>
             <Txt variant="h2" style={{ marginTop: space.xs }}>
@@ -161,7 +184,7 @@ export function MyPlanHomeCard() {
           </>
         ) : (
           <>
-            <Txt variant="label" color={colors.accent}>
+            <Txt variant="label" color={colors.accentInk}>
               {t('myPlan.restToday')}
             </Txt>
             <Txt variant="small" color={colors.muted} style={{ marginTop: space.sm }}>
@@ -173,7 +196,7 @@ export function MyPlanHomeCard() {
           <Txt variant="tiny" color={colors.faint}>
             {timing.phase === 'active' ? t(timing.daysLeft === 1 ? 'myPlan.dayLeft' : 'myPlan.daysLeft', { n: timing.daysLeft }) : ''}
           </Txt>
-          <Txt variant="small" color={colors.accent} style={{ fontWeight: '700' }}>
+          <Txt variant="small" color={colors.accentInk} style={{ fontWeight: '700' }}>
             {t('myPlan.open')} ›
           </Txt>
         </Row>
@@ -226,7 +249,7 @@ export function MyPlanScreen() {
         ) : undefined
       }
     >
-      <Txt color={timing.phase === 'ended' ? colors.warn : colors.accent} style={{ fontWeight: '700' }}>
+      <Txt color={timing.phase === 'ended' ? colors.warn : colors.accentInk} style={{ fontWeight: '700' }}>
         {status}
       </Txt>
 
@@ -260,7 +283,7 @@ export function MyPlanScreen() {
                   {t(`day.${d}` as StringKey)}
                 </Txt>
               </View>
-              <Txt variant="tiny" color={ok ? colors.success : d === today ? colors.accent : 'transparent'}>
+              <Txt variant="tiny" color={ok ? colors.success : d === today ? colors.accentInk : 'transparent'}>
                 {ok ? '✓' : '•'}
               </Txt>
             </Pressable>

@@ -72,7 +72,7 @@ export function BandPicker({ value, onChange }: { value?: BandColor; onChange: (
         </Txt>
         {value ? (
           <Pressable onPress={() => onChange(undefined)} hitSlop={8}>
-            <Txt variant="small" color={colors.accent}>
+            <Txt variant="small" color={colors.accentInk}>
               {t('band.none')}
             </Txt>
           </Pressable>

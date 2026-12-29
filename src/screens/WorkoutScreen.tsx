@@ -8,7 +8,7 @@ import { Platform, Pressable, View } from 'react-native';
 
 import { BlockEditor } from '../components/BlockEditor';
 import { BlockFeedback } from '../components/BlockFeedback';
-import { BlockRunner } from '../components/BlockRunner';
+import { BlockRunner, RestCard } from '../components/BlockRunner';
 import { LogoMark } from '../components/Logo';
 import { Badge, Button, Card, NumberField, Row, Screen, ToggleRow, Txt } from '../components/ui';
 import { useT } from '../i18n';
@@ -22,7 +22,7 @@ import { clock, uid } from '../lib/util';
 import { useNav } from '../navigation';
 import { useApp } from '../store/AppStore';
 import { useAuth } from '../store/Auth';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, fonts } from '../theme';
 import type { AmrapScore, Block, BlockLog, ForTimeScore, LogEntry, Routine, Workout } from '../types';
 import { BlockSummary } from './RoutinesScreen';
 
@@ -413,12 +413,12 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
         }
       >
         {resting ? (
-          <Card style={{ borderColor: colors.rest, marginBottom: space.md }}>
+          <Card style={{ backgroundColor: colors.accent, borderColor: colors.accent, marginBottom: space.md }}>
             <Row style={{ justifyContent: 'space-between' }}>
-              <Txt variant="label" color={colors.rest}>
+              <Txt variant="label" color="#111111">
                 {restLeft > 0 ? t('run.rest') : t('run.breakOver')}
               </Txt>
-              <Txt style={{ fontSize: 28, fontWeight: '900', color: colors.rest, fontVariant: ['tabular-nums'] }}>{clock(restLeft)}</Txt>
+              <Txt style={{ fontSize: 28, fontFamily: fonts.display, color: '#111111', fontVariant: ['tabular-nums'] }}>{clock(restLeft)}</Txt>
             </Row>
           </Card>
         ) : null}
@@ -484,12 +484,12 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
             {t('run.checkWhatYouDid')}
           </Txt>
           {score ? (
-            <Txt variant="h2" color={colors.accent} style={{ marginBottom: space.sm }}>
+            <Txt variant="h2" color={colors.accentInk} style={{ marginBottom: space.sm }}>
               {`AMRAP · ${t('run.score', { rounds: score.rounds, reps: score.reps })}`}
             </Txt>
           ) : null}
           {forTime ? (
-            <Txt variant="h2" color={colors.accent} style={{ marginBottom: space.sm }}>
+            <Txt variant="h2" color={colors.accentInk} style={{ marginBottom: space.sm }}>
               {`For time · ${forTimeText(t, forTime)}`}
             </Txt>
           ) : null}
@@ -668,8 +668,8 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
       }
     >
       {phase.afterBreak ? (
-        <Card style={{ borderColor: colors.rest, marginBottom: space.lg, alignItems: 'center' }}>
-          <Txt variant="h2" color={colors.rest}>
+        <Card style={{ backgroundColor: colors.accent, borderColor: colors.accent, marginBottom: space.lg, alignItems: 'center' }}>
+          <Txt variant="h2" color="#111111">
             {t('run.breakOver')}
           </Txt>
         </Card>
@@ -707,7 +707,7 @@ export function WorkoutScreen({ routineId, routine: given, resume }: { routineId
 export function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ alignItems: 'center' }}>
-      <Txt variant="title" color={colors.accent}>
+      <Txt variant="title" color={colors.accentInk}>
         {value}
       </Txt>
       <Txt variant="small" color={colors.muted}>
@@ -794,23 +794,13 @@ type RestClock = { total: number; endsAt: number | null; leftMs: number };
 
 function BreakCountdown({ left, total, running, plus15, toggle, skip }: { left: number; total: number; running: boolean; plus15: () => void; toggle: () => void; skip: () => void }) {
   const t = useT();
-  const progress = Math.max(0, Math.min(1, 1 - left / Math.max(1, total)));
   return (
-    <View>
-      <View style={{ height: 6, backgroundColor: colors.surface2, borderRadius: radius.pill, overflow: 'hidden' }}>
-        <View style={{ height: 6, width: `${progress * 100}%`, backgroundColor: colors.rest }} />
-      </View>
-      <View style={{ alignItems: 'center', paddingVertical: space.lg }}>
-        <Txt variant="label" color={colors.rest}>
-          {t('run.rest')}
-        </Txt>
-        <Txt style={{ fontSize: 96, fontWeight: '900', color: colors.rest, lineHeight: 108, fontVariant: ['tabular-nums'] }}>{clock(left)}</Txt>
-      </View>
+    <RestCard seconds={left} total={total} label={t('run.rest')}>
       <Row>
         <Button label={t('run.plus15')} variant="secondary" size="lg" flex onPress={plus15} />
         <Button label={running ? t('common.pause') : t('common.resume')} variant="secondary" size="lg" flex onPress={toggle} />
         <Button label={t('run.skipRest')} variant="rest" size="lg" flex onPress={skip} />
       </Row>
-    </View>
+    </RestCard>
   );
 }

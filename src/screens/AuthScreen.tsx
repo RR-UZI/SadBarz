@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 
+import { LogoMark, LogoWordmark } from '../components/Logo';
 import { Button, Card, Field, Row, Screen, Txt } from '../components/ui';
 import { useT, type StringKey } from '../i18n';
 import { MIN_PASSWORD, useAuth, type AuthError } from '../store/Auth';
@@ -44,8 +45,8 @@ function Welcome({ go }: { go: Go }) {
       }
     >
       <View style={{ alignItems: 'center', paddingTop: space.xl * 2, gap: space.lg }}>
-        <Image source={require('../../assets/logo-mark.png')} style={{ width: 126, height: 120 }} resizeMode="contain" accessibilityLabel="SadBarz" />
-        <Image source={require('../../assets/logo-wordmark.png')} style={{ width: 260, height: 99 }} resizeMode="contain" accessibilityLabel="SadBarz" />
+        <LogoMark size={120} />
+        <LogoWordmark height={99} />
         <Txt color={colors.muted} style={{ textAlign: 'center', fontSize: 17, lineHeight: 24, maxWidth: 320 }}>
           {t('auth.tagline')}
         </Txt>
@@ -84,7 +85,7 @@ function Login({ email, setEmail, go }: EmailProps) {
         <EmailField value={email} onChange={edit(setEmail)} />
         <PasswordField value={password} onChange={edit(setPassword)} label={t('auth.password')} onSubmit={submit} autoComplete="current-password" />
         <Pressable onPress={() => go('forgot')} hitSlop={8} style={{ alignSelf: 'flex-end' }} accessibilityRole="link">
-          <Txt variant="small" color={colors.accent}>
+          <Txt variant="small" color={colors.accentInk}>
             {t('auth.forgot')}
           </Txt>
         </Pressable>
@@ -229,7 +230,7 @@ function Message({ titleKey, textKey, email, go }: { titleKey: StringKey; textKe
   return (
     <Screen title=" " onBack={() => go('login')}>
       <View style={{ alignItems: 'center', gap: space.lg, paddingTop: space.xl }}>
-        <Image source={require('../../assets/logo-mark.png')} style={{ width: 84, height: 80 }} resizeMode="contain" />
+        <LogoMark size={80} />
         <Txt variant="title" style={{ textAlign: 'center' }}>
           {t(titleKey)}
         </Txt>
@@ -349,7 +350,7 @@ function SwitchLink({ textKey, linkKey, onPress }: { textKey: StringKey; linkKey
         {t(textKey)}
       </Txt>
       <Pressable onPress={onPress} hitSlop={8} accessibilityRole="link">
-        <Txt variant="small" color={colors.accent} style={{ fontWeight: '700' }}>
+        <Txt variant="small" color={colors.accentInk} style={{ fontWeight: '700' }}>
           {t(linkKey)}
         </Txt>
       </Pressable>
