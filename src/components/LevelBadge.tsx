@@ -2,11 +2,11 @@
 import React from 'react';
 
 import { useT } from '../i18n';
-import { colors } from '../theme';
+import { colors, themed } from '../theme';
 import type { Level } from '../types';
 import { Badge } from './ui';
 
-const COLOR: Record<Level, string> = { beginner: colors.success, intermediate: colors.warn, advanced: colors.danger };
+const COLOR: Record<Level, string> = themed(() => ({ beginner: colors.success, intermediate: colors.warn, advanced: colors.danger }));
 
 export function LevelBadge({ level }: { level?: Level }) {
   const t = useT();

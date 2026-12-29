@@ -9,7 +9,7 @@ import { sounds, speak, unlockAudio } from '../lib/sound';
 import { useClock } from '../lib/useClock';
 import { clock } from '../lib/util';
 import { useApp } from '../store/AppStore';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, fonts } from '../theme';
 import type { RunState } from '../lib/activeWorkout';
 import type { Seg } from '../lib/timeline';
 import type { AmrapScore, Block, BlockItem, ForTimeScore, Settings } from '../types';
@@ -93,12 +93,32 @@ function BigClock({ seconds, color, label, sub }: { seconds: number; color: stri
       <Txt variant="label" color={color}>
         {label}
       </Txt>
-      <Txt style={{ fontSize: 96, fontWeight: '900', color, fontVariant: ['tabular-nums'], lineHeight: 108 }}>{clock(seconds)}</Txt>
+      <Txt style={{ fontSize: 96, fontFamily: fonts.display, color, fontVariant: ['tabular-nums'], lineHeight: 108 }}>{clock(seconds)}</Txt>
       {sub ? (
         <Txt variant="h2" color={colors.text}>
           {sub}
         </Txt>
       ) : null}
+    </View>
+  );
+}
+
+/** The rest clock in design M: a lime card with dark ink, the same by day and by night. */
+export function RestCard({ seconds, total, label, children }: { seconds: number; total: number; label: string; children?: React.ReactNode }) {
+  const ink = '#111111';
+  const progress = Math.min(1, Math.max(0, 1 - seconds / Math.max(1, total)));
+  return (
+    <View style={{ backgroundColor: colors.accent, borderRadius: radius.xl, padding: space.lg, marginTop: space.sm }}>
+      <View style={{ height: 6, backgroundColor: 'rgba(17,17,17,0.15)', borderRadius: radius.pill, overflow: 'hidden' }}>
+        <View style={{ height: 6, width: `${progress * 100}%`, backgroundColor: ink }} />
+      </View>
+      <View style={{ alignItems: 'center', paddingTop: space.lg, paddingBottom: children ? space.md : space.sm }}>
+        <Txt variant="label" color={ink}>
+          {label}
+        </Txt>
+        <Txt style={{ fontSize: 104, fontFamily: fonts.display, color: ink, fontVariant: ['tabular-nums'], lineHeight: 112 }}>{clock(seconds)}</Txt>
+      </View>
+      {children}
     </View>
   );
 }
@@ -123,7 +143,7 @@ function ItemLines({ items, big, dim }: { items: BlockItem[]; big?: boolean; dim
           color={dim ? colors.muted : colors.text}
         >
           {itemTarget(it, t('run.max'))} {exerciseById(it.exerciseId)?.name ?? '?'}
-          {it.weightKg ? <Txt style={{ fontSize: big ? 26 : 15, fontWeight: '800' }} color={colors.accent}>{` +${it.weightKg}kg`}</Txt> : null}
+          {it.weightKg ? <Txt style={{ fontSize: big ? 26 : 15, fontWeight: '800' }} color={colors.accentInk}>{` +${it.weightKg}kg`}</Txt> : null}
           {it.band ? <Txt style={{ fontSize: big ? 18 : 13, fontWeight: '700' }} color={bandById(it.band)?.hex === '#2B2B2B' ? colors.muted : bandById(it.band)?.hex}>{`  ● ${t(`band.${it.band}`)}`}</Txt> : null}
           {it.note ? <Txt style={{ fontSize: big ? 16 : 13 }} color={colors.muted}>{`  (${it.note})`}</Txt> : null}
         </Txt>
@@ -226,7 +246,7 @@ function TimedRunner({ block, onFinish, resume, report }: Props) {
   // No "Next" during the get ready: it would repeat round 1, which already shows as what's coming.
   const nextRound = seg.round + 1;
   const nextItems = seg.kind !== 'leadin' && nextRound <= block.rounds ? itemsForRound(block, nextRound) : [];
-  const color = seg.kind === 'work' ? colors.accent : seg.kind === 'rest' ? colors.rest : colors.warn;
+  const color = seg.kind === 'work' ? colors.accentInk : seg.kind === 'rest' ? colors.rest : colors.warn;
   const label = seg.kind === 'work' ? t('run.work') : seg.kind === 'rest' ? t('run.rest') : t('run.getReady');
   const workElapsed = Math.max(0, tSec - leadIn);
 
@@ -395,10 +415,8 @@ function SetsRunner({ block, onFinish, resume, report }: Props) {
     return (
       <View>
         {header}
-        <View style={{ marginTop: space.sm }}>
-          <ProgressBar value={1 - restRemaining / Math.max(1, restDur)} color={colors.rest} />
-        </View>
-        <BigClock seconds={restRemaining} color={colors.rest} label={t('run.rest')} />
+        <RestCard seconds={restRemaining} total={restDur} label={t('run.rest')} />
+        <View style={{ height: space.lg }} />
         {next ? (
           <View style={{ alignItems: 'center', gap: 4 }}>
             <Txt variant="label">
@@ -439,9 +457,9 @@ function SetsRunner({ block, onFinish, resume, report }: Props) {
     <View>
       {header}
       <View style={{ marginTop: space.sm }}>
-        <ProgressBar value={(current.index - 1) / flat.length} color={colors.accent} />
+        <ProgressBar value={(current.index - 1) / flat.length} color={colors.accentInk} />
       </View>
-      <BigClock seconds={sec} color={colors.accent} label={t('run.work')} sub={`${t('common.set')} ${current.setInRow}/${current.setsInRow}`} />
+      <BigClock seconds={sec} color={colors.accentInk} label={t('run.work')} sub={`${t('common.set')} ${current.setInRow}/${current.setsInRow}`} />
       <ItemLines items={current.items} big />
       <Button label={t('run.setDone')} size="lg" style={{ marginTop: space.xl }} onPress={setDone} />
       {flat.length > 1 ? (
@@ -552,7 +570,7 @@ function CircuitRunner({ block, onFinish, resume, report }: Props) {
               {t('run.roundComplete', { n: round - 1 })}
             </Txt>
           </View>
-          <Txt style={{ fontSize: 64, fontWeight: '800', fontVariant: ['tabular-nums'] }} color={colors.success}>
+          <Txt style={{ fontSize: 64, fontFamily: fonts.display, fontVariant: ['tabular-nums'] }} color={colors.success}>
             {clock(lastTime)}
           </Txt>
           <Txt variant="small" color={colors.muted}>
@@ -567,20 +585,20 @@ function CircuitRunner({ block, onFinish, resume, report }: Props) {
           <Txt variant="label" color={colors.warn}>
             {t('run.startsIn', { n: round })}
           </Txt>
-          <Txt style={{ fontSize: 140, fontWeight: '900', color: colors.warn, fontVariant: ['tabular-nums'], lineHeight: 156 }}>
+          <Txt style={{ fontSize: 140, fontFamily: fonts.display, color: colors.warn, fontVariant: ['tabular-nums'], lineHeight: 156 }}>
             {Math.max(1, Math.ceil(countdown))}
           </Txt>
         </View>
       ) : (
         <View>
           {block.rounds > 1 ? (
-            <Txt variant="title" color={colors.accent} style={{ textAlign: 'center', marginTop: space.md }}>
+            <Txt variant="title" color={colors.accentInk} style={{ textAlign: 'center', marginTop: space.md }}>
               {t('run.roundOf', { n: round, total: block.rounds })}
             </Txt>
           ) : null}
           <BigClock
             seconds={roundSec}
-            color={colors.accent}
+            color={colors.accentInk}
             label={t('run.stopwatch')}
             sub={roundTimes.length ? `${t('run.total')} ${clock(workSec)}` : undefined}
           />
@@ -700,14 +718,14 @@ function AmrapRunner({ block, onFinish, resume, report }: Props) {
         <Txt variant="title" color={colors.success}>
           {t('run.timeUp')}
         </Txt>
-        <Txt style={{ fontSize: 96, fontWeight: '900', lineHeight: 108, fontVariant: ['tabular-nums'] }} color={colors.accent}>
+        <Txt style={{ fontSize: 96, fontFamily: fonts.display, lineHeight: 108, fontVariant: ['tabular-nums'] }} color={colors.accentInk}>
           {rounds}
         </Txt>
         <Txt variant="h2">{t('run.amrapRounds', { n: rounds })}</Txt>
         <View style={{ marginTop: space.md }}>
           <NumberField label={t('run.extraReps')} value={extraReps} min={0} max={999} width={80} onChange={(v) => setExtraReps(v ?? 0)} />
         </View>
-        <Txt variant="h2" color={colors.accent} style={{ marginTop: space.sm }}>
+        <Txt variant="h2" color={colors.accentInk} style={{ marginTop: space.sm }}>
           {t('run.score', { rounds, reps: extraReps })}
         </Txt>
         <Button
@@ -729,13 +747,13 @@ function AmrapRunner({ block, onFinish, resume, report }: Props) {
       {lead > 0 ? (
         <BigClock seconds={lead} color={colors.warn} label={t('run.getReady')} />
       ) : (
-        <BigClock seconds={left} color={final ? colors.warn : colors.accent} label={t('run.timeLeft')} />
+        <BigClock seconds={left} color={final ? colors.warn : colors.accentInk} label={t('run.timeLeft')} />
       )}
       <View style={{ alignItems: 'center', marginBottom: space.md }}>
         <Txt variant="label" color={colors.muted}>
           {t('run.fullRounds')}
         </Txt>
-        <Txt style={{ fontSize: 56, fontWeight: '900', lineHeight: 64, fontVariant: ['tabular-nums'] }}>{rounds}</Txt>
+        <Txt style={{ fontSize: 56, fontFamily: fonts.display, lineHeight: 64, fontVariant: ['tabular-nums'] }}>{rounds}</Txt>
       </View>
       <ItemLines items={block.items} big={block.items.length <= 3} />
       {splits.length ? (
@@ -858,7 +876,7 @@ function ForTimeRunner({ block, onFinish, resume, report }: Props) {
         <Txt variant="title" color={colors.success}>
           {t('run.yourTime')}
         </Txt>
-        <Txt style={{ fontSize: 96, fontWeight: '900', lineHeight: 108, fontVariant: ['tabular-nums'] }} color={colors.accent}>
+        <Txt style={{ fontSize: 96, fontFamily: fonts.display, lineHeight: 108, fontVariant: ['tabular-nums'] }} color={colors.accentInk}>
           {clock(result.timeSec)}
         </Txt>
         <Txt variant="small" color={colors.muted}>
@@ -885,7 +903,7 @@ function ForTimeRunner({ block, onFinish, resume, report }: Props) {
         <Txt variant="title" color={colors.warn}>
           {left <= 0 ? t('run.capReached') : t('run.blockFinished')}
         </Txt>
-        <Txt style={{ fontSize: 64, fontWeight: '900', lineHeight: 72, fontVariant: ['tabular-nums'] }} color={colors.muted}>
+        <Txt style={{ fontSize: 64, fontFamily: fonts.display, lineHeight: 72, fontVariant: ['tabular-nums'] }} color={colors.muted}>
           {clock(workSec)}
         </Txt>
         {multi ? <Txt variant="h2">{t('run.amrapRounds', { n: rounds })}</Txt> : null}
@@ -893,7 +911,7 @@ function ForTimeRunner({ block, onFinish, resume, report }: Props) {
         <View style={{ marginTop: space.md }}>
           <NumberField label={multi ? t('run.extraReps') : t('run.repsDone')} value={reps} min={0} max={9999} width={80} onChange={(v) => setReps(v ?? 0)} />
         </View>
-        <Txt variant="h2" color={colors.accent} style={{ marginTop: space.sm }}>
+        <Txt variant="h2" color={colors.accentInk} style={{ marginTop: space.sm }}>
           {`For time · ${forTimeText(t, { reps, rounds })}`}
         </Txt>
         <Button
@@ -917,7 +935,7 @@ function ForTimeRunner({ block, onFinish, resume, report }: Props) {
       {lead > 0 ? (
         <BigClock seconds={lead} color={colors.warn} label={t('run.getReady')} />
       ) : (
-        <BigClock seconds={workSec} color={final ? colors.warn : colors.accent} label={t('run.stopwatch')} sub={t('run.capIn', { time: clock(left) })} />
+        <BigClock seconds={workSec} color={final ? colors.warn : colors.accentInk} label={t('run.stopwatch')} sub={t('run.capIn', { time: clock(left) })} />
       )}
       <ItemLines items={block.items} big={block.items.length <= 3} />
       {splitRow}

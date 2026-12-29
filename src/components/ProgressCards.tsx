@@ -74,7 +74,7 @@ export function WeeklyCard({ workouts }: { workouts: Workout[] }) {
       <View style={{ marginTop: space.md }}>
         <BarChart
           points={weeks.map((w) => ({ day: String(w.start), label: date(w.start), total: value(w) || null }))}
-          color={colors.accent}
+          color={colors.accentInk}
           selected={selected}
           onSelect={setSelected}
         />
@@ -147,8 +147,8 @@ export function BestsCard({ workouts }: { workouts: Workout[] }) {
                 </View>
                 <View style={{ alignItems: 'flex-end', maxWidth: '55%' }}>
                   <Row gap={6}>
-                    {isNew ? <Badge label={t('history.new')} color={colors.accent} textColor={colors.accentText} /> : null}
-                    <Txt style={{ fontWeight: '800' }} color={colors.accent}>
+                    {isNew ? <Badge label={t('history.new')} color={colors.accentInk} textColor={colors.accentText} /> : null}
+                    <Txt style={{ fontWeight: '800' }} color={colors.accentInk}>
                       {valueText(b)}
                     </Txt>
                   </Row>

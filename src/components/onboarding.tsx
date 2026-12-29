@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { useT, type StringKey } from '../i18n';
 import { isoDate, parseIsoDate, weekday } from '../lib/profile';
 import { useApp } from '../store/AppStore';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themed } from '../theme';
 import { Card, Row, Txt } from './ui';
 
 export function Title({ text, sub }: { text: string; sub?: string }) {
@@ -41,7 +41,7 @@ export function Option({ label, sub, active, onPress }: { label: string; sub?: s
 export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: space.xl, padding: 6 }}>
-      <Txt variant="small" color={colors.accent} style={{ fontWeight: '700' }}>
+      <Txt variant="small" color={colors.accentInk} style={{ fontWeight: '700' }}>
         {label}
       </Txt>
     </Pressable>
@@ -150,7 +150,7 @@ export function longDate(iso: string, lang: string) {
   return parseIsoDate(iso).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-const styles = {
+const styles = themed(() => ({
   calDay: {
     width: 38,
     height: 38,
@@ -172,4 +172,4 @@ const styles = {
   },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
-} as const;
+}) as const);

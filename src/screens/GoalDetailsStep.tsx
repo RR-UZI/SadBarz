@@ -300,7 +300,7 @@ function Compete({ details, onChange }: Part) {
       <Label text={t('onb.compete.date')} />
       <Calendar value={c.date} months={12} onChange={(date) => set({ date })} />
       {c.date ? (
-        <Txt color={colors.accent} style={{ marginTop: space.md, fontWeight: '700', textAlign: 'center' }}>
+        <Txt color={colors.accentInk} style={{ marginTop: space.md, fontWeight: '700', textAlign: 'center' }}>
           {longDate(c.date, settings.language)}
         </Txt>
       ) : null}

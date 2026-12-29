@@ -72,7 +72,7 @@ export function ProfileScreen() {
           <Avatar uri={avatar} full={avatarFull} name={user?.name} size={112} />
           {loading ? (
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 56, backgroundColor: 'rgba(0,0,0,0.5)' }}>
-              <ActivityIndicator color={colors.accent} />
+              <ActivityIndicator color={colors.accentInk} />
             </View>
           ) : null}
         </Pressable>
@@ -109,7 +109,7 @@ export function ProfileScreen() {
           {user?.name}
         </Txt>
         <Row style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
-          {user?.plan === 'pro' ? <Badge label="PRO" color={colors.accent} textColor={colors.accentText} /> : <Badge label={t('profile.planFree')} />}
+          {user?.plan === 'pro' ? <Badge label="PRO" color={colors.accentInk} textColor={colors.accentText} /> : <Badge label={t('profile.planFree')} />}
           {profile ? <Badge label={t(`onb.goal.${profile.goal}`)} /> : null}
           {profile ? <Badge label={t(`level.${profile.level}`)} /> : null}
         </Row>
@@ -146,7 +146,7 @@ export function ProfileScreen() {
                     {r.note ? ` · ${r.note}` : ''}
                   </Txt>
                 </View>
-                <Txt variant="h2" color={colors.accent}>
+                <Txt variant="h2" color={colors.accentInk}>
                   {recordValue(r)}
                 </Txt>
               </Row>
@@ -249,7 +249,7 @@ export function ProfileScreen() {
 function Stat({ value, label, accent }: { value: number; label: string; accent?: boolean }) {
   return (
     <View style={{ alignItems: 'center', flex: 1 }}>
-      <Txt variant="h2" color={accent ? colors.accent : colors.text}>
+      <Txt variant="h2" color={accent ? colors.accentInk : colors.text}>
         {value}
       </Txt>
       <Txt variant="tiny" color={colors.muted} style={{ textAlign: 'center' }}>
@@ -380,7 +380,7 @@ export function RecordEditorScreen({ id, draft }: { id?: string; draft?: Partial
                           {t(`record.unit.${o.exercise.kind === 'hold' ? 'sec' : 'reps'}`)}
                         </Txt>
                       ) : (
-                        <Txt variant="tiny" color={colors.accent}>
+                        <Txt variant="tiny" color={colors.accentInk}>
                           {t('record.competition')}
                         </Txt>
                       )}
@@ -426,7 +426,7 @@ export function RecordEditorScreen({ id, draft }: { id?: string; draft?: Partial
               {rec.unit === 'kg' ? <NumberField label={t('record.repsAt')} value={rec.reps} allowEmpty min={1} max={100} onChange={(reps) => set({ reps })} /> : null}
             </Row>
           )}
-          <Txt variant="h2" color={colors.accent}>
+          <Txt variant="h2" color={colors.accentInk}>
             {rec.value > 0 ? recordValue(rec) : '–'}
           </Txt>
         </View>

@@ -1,3 +1,7 @@
+import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed/600SemiBold';
+import { BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed/700Bold';
+import { BarlowCondensed_800ExtraBold } from '@expo-google-fonts/barlow-condensed/800ExtraBold';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
@@ -29,23 +33,48 @@ import { QuickTimerScreen, StopwatchScreen, TimersScreen } from './src/screens/T
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
 import { AppProvider, useApp } from './src/store/AppStore';
 import { AuthProvider, useAuth } from './src/store/Auth';
+import { ThemeProvider, useTheme } from './src/store/Theme';
 import { googleReturn } from './src/lib/health';
-import { colors } from './src/theme';
+import { applyTheme, colors } from './src/theme';
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <AppProvider>
-          <NavForUser>
-            <StatusBar style="light" />
-            <Root />
-            <ConfirmHost />
-            <ProHost />
-          </NavForUser>
-        </AppProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <AppProvider>
+            <NavForUser>
+              <Themed>
+                <Root />
+                <ConfirmHost />
+                <ProHost />
+              </Themed>
+            </NavForUser>
+          </AppProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
+  );
+}
+
+// Waits for the fonts and the saved look, then draws everything again whenever the look changes
+// (the screens read the shared colors while drawing). Open screens and a running workout keep their place:
+// the navigation and the app's data live above this.
+function Themed({ children }: { children: React.ReactNode }) {
+  const theme = useTheme();
+  const { stack } = useNav();
+  const [fontsLoaded, fontError] = useFonts({ BarlowCondensed_600SemiBold, BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold });
+  // A workout isn't drawn again mid-set (Auto turning to night at sunset): the new look waits until it closes.
+  const inWorkout = stack.some((r) => r.name === 'workout');
+  const shown = React.useRef(theme.name);
+  if (!inWorkout) shown.current = theme.name;
+  applyTheme(shown.current);
+  if (!theme.loaded || (!fontsLoaded && !fontError)) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  return (
+    <React.Fragment key={shown.current}>
+      <StatusBar style={shown.current === 'day' ? 'dark' : 'light'} />
+      {children}
+    </React.Fragment>
   );
 }
 
@@ -77,7 +106,7 @@ function SessionLostBanner({ top }: { top: number }) {
     >
       <Text style={{ flex: 1, color: colors.text, fontSize: 13 }}>{t('auth.sessionLost')}</Text>
       <Pressable onPress={signInAgain} accessibilityRole="button" hitSlop={8}>
-        <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 14 }}>{t('auth.signInAgain')}</Text>
+        <Text style={{ color: colors.accentInk, fontWeight: '800', fontSize: 14 }}>{t('auth.signInAgain')}</Text>
       </Pressable>
     </View>
   );
@@ -114,7 +143,7 @@ function Root() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 24 }}>
         <LogoMark size={96} />
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accentInk} />
       </View>
     );
   }
@@ -188,54 +217,79 @@ function renderRoute(r: Route) {
   }
 }
 
-const TABS: { name: TabName; icon: string }[] = [
-  { name: 'home', icon: '⌂' },
-  { name: 'routines', icon: '☰' },
-  { name: 'coach', icon: '' },
-  { name: 'health', icon: '' },
-  { name: 'timers', icon: '' },
-  { name: 'history', icon: '▤' },
-];
+const PILL_TABS: TabName[] = ['home', 'routines', 'coach', 'health', 'history'];
 
+// Design M: five tabs in a floating pill (the open one is a solid pill) and Timers as its own lime button.
 function TabBar() {
   const t = useT();
   const { tab, setTab } = useNav();
   const insets = useSafeAreaInsets();
+  const timersOn = tab === 'timers';
+  const shadow = { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 };
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        borderTopWidth: 1,
-        borderTopColor: colors.border,
-        backgroundColor: colors.surface,
-        paddingBottom: Math.max(insets.bottom, 6),
-        paddingTop: 6,
-      }}
-    >
-      {TABS.map((tb) => {
-        const active = tb.name === tab;
-        return (
-          <Pressable
-            key={tb.name}
-            onPress={() => setTab(tb.name)}
-            accessibilityRole="tab"
-            accessibilityLabel={t(`tab.${tb.name}`)}
-            aria-selected={active}
-            style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}
-          >
-            {tb.name === 'timers' ? (
-              <TimerIcon color={active ? colors.accent : colors.faint} />
-            ) : tb.name === 'coach' ? (
-              <ChatIcon color={active ? colors.accent : colors.faint} />
-            ) : tb.name === 'health' ? (
-              <PulseIcon color={active ? colors.accent : colors.faint} />
-            ) : (
-              <Text style={{ fontSize: 20, lineHeight: 24, color: active ? colors.accent : colors.faint }}>{tb.icon}</Text>
-            )}
-            <Text style={{ fontSize: 11, fontWeight: '700', color: active ? colors.accent : colors.muted, marginTop: 2 }}>{t(`tab.${tb.name}`)}</Text>
-          </Pressable>
-        );
-      })}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.bg }}>
+      <View
+        accessibilityRole="tablist"
+        style={{ flex: 1, height: 62, borderRadius: 31, backgroundColor: colors.navBg, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, ...shadow }}
+      >
+        {PILL_TABS.map((name) => {
+          const active = name === tab;
+          const c = active ? colors.bg : colors.muted;
+          return (
+            <Pressable
+              key={name}
+              onPress={() => setTab(name)}
+              accessibilityRole="tab"
+              accessibilityLabel={t(`tab.${name}`)}
+              aria-selected={active}
+              style={{ flex: 1, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.text : 'transparent' }}
+            >
+              {name === 'home' ? <HomeIcon color={c} /> : name === 'routines' ? <ListIcon color={c} /> : name === 'coach' ? <ChatIcon color={c} /> : name === 'health' ? <PulseIcon color={c} /> : <BarsIcon color={c} />}
+            </Pressable>
+          );
+        })}
+      </View>
+      <Pressable
+        onPress={() => setTab('timers')}
+        accessibilityRole="tab"
+        accessibilityLabel={t('tab.timers')}
+        aria-selected={timersOn}
+        style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: timersOn ? 3 : 0, borderColor: colors.text, ...shadow }}
+      >
+        <TimerIcon color={colors.accentText} />
+      </Pressable>
+    </View>
+  );
+}
+
+// Drawn house for Inicio.
+function HomeIcon({ color }: { color: string }) {
+  return (
+    <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'flex-end' }}>
+      <View style={{ position: 'absolute', top: 3, width: 13, height: 13, borderLeftWidth: 2, borderTopWidth: 2, borderColor: color, transform: [{ rotate: '45deg' }] }} />
+      <View style={{ width: 16, height: 11, borderWidth: 2, borderTopWidth: 0, borderColor: color, marginBottom: 2, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 }} />
+    </View>
+  );
+}
+
+// Three lines for Rutinas.
+function ListIcon({ color }: { color: string }) {
+  return (
+    <View style={{ width: 24, height: 24, justifyContent: 'center', gap: 4, paddingLeft: 3 }}>
+      {[18, 18, 11].map((w, i) => (
+        <View key={i} style={{ width: w, height: 2, borderRadius: 1, backgroundColor: color }} />
+      ))}
+    </View>
+  );
+}
+
+// Three bars for Historial.
+function BarsIcon({ color }: { color: string }) {
+  return (
+    <View style={{ width: 24, height: 24, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 4, paddingBottom: 3 }}>
+      {[8, 16, 11].map((h, i) => (
+        <View key={i} style={{ width: 2.5, height: h, borderRadius: 1, backgroundColor: color }} />
+      ))}
     </View>
   );
 }

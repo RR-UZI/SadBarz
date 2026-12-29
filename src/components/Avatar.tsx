@@ -29,7 +29,7 @@ export function Avatar({ uri, full, name, size = 40 }: { uri?: string | null; fu
       {uri ? (
         <SharpPhoto thumb={uri} full={full} style={{ width: size, height: size }} />
       ) : (
-        <Text style={{ color: colors.accent, fontWeight: '900', fontSize: size * 0.38 }}>{initials || '?'}</Text>
+        <Text style={{ color: colors.accentInk, fontWeight: '900', fontSize: size * 0.38 }}>{initials || '?'}</Text>
       )}
     </View>
   );

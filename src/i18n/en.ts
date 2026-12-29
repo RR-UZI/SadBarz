@@ -79,6 +79,8 @@ export const en: Record<StringKey, string> = {
   'common.confirmDelete': 'Are you sure? This cannot be undone.',
 
   'home.hello': "Let's go!",
+  'home.blocks': '{n} blocks',
+  'home.seeRoutines': 'See routines',
   'home.thisWeek': 'This week',
   'home.workouts': 'workouts',
   'home.minutes': 'minutes',
@@ -305,6 +307,11 @@ export const en: Record<StringKey, string> = {
   'history.workouts': 'Workouts',
 
   'settings.title': 'Settings',
+  'settings.theme': 'Look',
+  'settings.themeAuto': 'Auto',
+  'settings.themeDay': 'Day',
+  'settings.themeNight': 'Night',
+  'settings.themeHelp': "Auto follows your phone's light or dark mode.",
   'settings.language': 'Language',
   'settings.timer': 'Timer',
   'settings.leadIn': 'Countdown before starting',

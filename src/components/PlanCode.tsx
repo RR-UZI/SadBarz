@@ -33,7 +33,7 @@ export function PlanCodeCard({ code, body, style }: { code: string; body: string
     <Card style={style}>
       <Txt variant="label">{t('code.title')}</Txt>
       <Row style={{ justifyContent: 'space-between', marginTop: space.sm }}>
-        <Text selectable style={{ color: colors.accent, fontSize: 24, fontWeight: '800', letterSpacing: 2, fontFamily: Platform.OS === 'web' ? 'ui-monospace, Menlo, monospace' : undefined }}>
+        <Text selectable style={{ color: colors.accentInk, fontSize: 24, fontWeight: '800', letterSpacing: 2, fontFamily: Platform.OS === 'web' ? 'ui-monospace, Menlo, monospace' : undefined }}>
           {code}
         </Text>
         <Button

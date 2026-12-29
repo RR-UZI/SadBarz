@@ -30,7 +30,7 @@ import { showPro } from '../lib/plan';
 import { hm, insights, mean, readiness, summary, values, type Days, type Metric } from '../lib/healthStats';
 import { useApp } from '../store/AppStore';
 import { useAuth } from '../store/Auth';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, fonts } from '../theme';
 
 // Today and yesterday hour by hour, or the days over a period.
 const VIEWS = ['today', 'yesterday', 7, 30, 90] as const;
@@ -154,7 +154,7 @@ function HealthContent() {
     return (
       <Screen title={t('health.title')} mark>
         <NeedsInternet />
-        <ActivityIndicator color={colors.accent} style={{ marginTop: space.xxl }} />
+        <ActivityIndicator color={colors.accentInk} style={{ marginTop: space.xxl }} />
       </Screen>
     );
   }
@@ -313,7 +313,7 @@ function HealthContent() {
               better="up"
               longDate={longDate}
               chart={(sel, onSel) => (
-                <BarChart points={list.map((d) => point(d, get(d, 'steps')))} color={colors.accent} goal={{ value: 10000, label: '10k' }} selected={sel} onSelect={onSel} />
+                <BarChart points={list.map((d) => point(d, get(d, 'steps')))} color={colors.accentInk} goal={{ value: 10000, label: '10k' }} selected={sel} onSelect={onSel} />
               )}
             />
             <MetricCard
@@ -341,7 +341,7 @@ function HealthContent() {
             <View style={{ gap: space.sm, marginTop: space.sm }}>
               {notes.map((n) => (
                 <Row key={n.key} style={{ alignItems: 'flex-start' }}>
-                  <Txt color={colors.accent}>•</Txt>
+                  <Txt color={colors.accentInk}>•</Txt>
                   <Txt variant="small" style={{ flex: 1 }}>
                     {t(n.key as StringKey, n.vars)}
                   </Txt>
@@ -448,7 +448,7 @@ function ConnectCard({
 
 function ReadinessCard({ r, title }: { r: ReturnType<typeof readiness>; title: string }) {
   const t = useT();
-  const color = r.level === 'ready' ? colors.success : r.level === 'easy' ? colors.warn : r.level === 'normal' ? colors.accent : colors.faint;
+  const color = r.level === 'ready' ? colors.success : r.level === 'easy' ? colors.warn : r.level === 'normal' ? colors.accentInk : colors.faint;
   return (
     <Card>
       <Txt variant="small" color={colors.muted}>
@@ -616,7 +616,7 @@ function DayView({ day, isToday, days, locale, trained }: { day: string; isToday
       </Card>
     );
   }
-  if (!detail) return <ActivityIndicator color={colors.accent} style={{ marginTop: space.lg }} />;
+  if (!detail) return <ActivityIndicator color={colors.accentInk} style={{ marginTop: space.lg }} />;
 
   const hrPts: Point[] = detail.hours.map((h) => ({ day: h.start, label: hourLabel(h.start), total: h.hrAvg }));
   const stepPts: Point[] = detail.hours.map((h) => ({ day: h.start, label: hourLabel(h.start), total: h.steps }));
@@ -645,7 +645,7 @@ function DayView({ day, isToday, days, locale, trained }: { day: string; isToday
         {isToday ? (
           detail.now ? (
             <Row style={{ alignItems: 'baseline', marginTop: 2 }}>
-              <Txt style={{ fontSize: 34, fontWeight: '900', color: colors.danger }}>{detail.now.bpm}</Txt>
+              <Txt style={{ fontSize: 34, fontFamily: fonts.display, color: colors.danger }}>{detail.now.bpm}</Txt>
               <Txt variant="small" color={colors.muted}>
                 {t('health.bpm')} · {t('health.at', { t: time(detail.now.at) })}
               </Txt>
@@ -667,7 +667,7 @@ function DayView({ day, isToday, days, locale, trained }: { day: string; isToday
             {t('health.nowHint')}
           </Txt>
         ) : trained ? (
-          <Txt variant="small" color={colors.accent} style={{ marginTop: space.sm }}>
+          <Txt variant="small" color={colors.accentInk} style={{ marginTop: space.sm }}>
             {t('health.trainedThatDay')}
           </Txt>
         ) : null}
@@ -714,7 +714,7 @@ function DayView({ day, isToday, days, locale, trained }: { day: string; isToday
           {selSteps !== null ? range(selSteps) : t('health.dayTotal')}
         </Txt>
         <View style={{ marginTop: space.md }}>
-          <BarChart points={stepPts} color={colors.accent} selected={selSteps} onSelect={setSelSteps} />
+          <BarChart points={stepPts} color={colors.accentInk} selected={selSteps} onSelect={setSelSteps} />
         </View>
       </Card>
 

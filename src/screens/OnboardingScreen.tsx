@@ -21,7 +21,7 @@ import {
 import { useNav } from '../navigation';
 import { useApp } from '../store/AppStore';
 import { useAuth, type AuthError } from '../store/Auth';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themed } from '../theme';
 import type { Equipment, Goal, GoalDetails, Injury, Level, MaxReps, Profile, Skill } from '../types';
 import { GoalDetailsStep } from './GoalDetailsStep';
 
@@ -284,7 +284,7 @@ export function OnboardingScreen({ onClose }: { onClose?: () => void }) {
             ))}
           </Row>
           <Card style={{ marginTop: space.xl, borderColor: colors.accent }}>
-            <Txt style={{ fontWeight: '800' }} color={colors.accent}>
+            <Txt style={{ fontWeight: '800' }} color={colors.accentInk}>
               {t('onb.test.result', { level: t(`level.${levelFromTest(d.maxReps)}`) })}
             </Txt>
           </Card>
@@ -349,7 +349,7 @@ export function OnboardingScreen({ onClose }: { onClose?: () => void }) {
               );
             })}
           </Row>
-          <Txt color={colors.accent} style={{ marginTop: space.lg, fontWeight: '700', textAlign: 'center' }}>
+          <Txt color={colors.accentInk} style={{ marginTop: space.lg, fontWeight: '700', textAlign: 'center' }}>
             {d.trainingDays.length === 1 ? t('onb.days.countOne') : d.trainingDays.length ? t('onb.days.count', { n: d.trainingDays.length }) : ' '}
           </Txt>
           <Txt variant="small" color={colors.muted} style={{ marginTop: space.sm, textAlign: 'center' }}>
@@ -384,7 +384,7 @@ export function OnboardingScreen({ onClose }: { onClose?: () => void }) {
             onChange={(startDate) => set({ startDate, startPicked: true })}
           />
           {d.startDate ? (
-            <Txt color={colors.accent} style={{ marginTop: space.lg, fontWeight: '700', textAlign: 'center' }}>
+            <Txt color={colors.accentInk} style={{ marginTop: space.lg, fontWeight: '700', textAlign: 'center' }}>
               {t('onb.start.on', { date: longDate(d.startDate, settings.language) })}
             </Txt>
           ) : null}
@@ -579,7 +579,7 @@ function Review({ d, steps, short, edit }: { d: Draft; steps: readonly Step[]; s
         {t('onb.review.coach')}
       </Txt>
       {short ? (
-        <Txt variant="small" color={colors.accent} style={{ marginTop: space.sm }}>
+        <Txt variant="small" color={colors.accentInk} style={{ marginTop: space.sm }}>
           {t('onb.review.shortNote')}
         </Txt>
       ) : null}
@@ -636,7 +636,7 @@ function Progress({ value }: { value: number }) {
   );
 }
 
-const styles = {
+const styles = themed(() => ({
   day: {
     flex: 1,
     aspectRatio: 1,
@@ -655,4 +655,4 @@ const styles = {
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-} as const;
+}) as const);

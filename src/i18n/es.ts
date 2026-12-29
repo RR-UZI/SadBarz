@@ -78,6 +78,8 @@ export const es = {
   'common.confirmDelete': '¿Seguro? Esto no se puede deshacer.',
 
   'home.hello': '¡A darle!',
+  'home.blocks': '{n} bloques',
+  'home.seeRoutines': 'Ver rutinas',
   'home.thisWeek': 'Esta semana',
   'home.workouts': 'entrenos',
   'home.minutes': 'minutos',
@@ -304,6 +306,11 @@ export const es = {
   'history.workouts': 'Entrenos',
 
   'settings.title': 'Ajustes',
+  'settings.theme': 'Modo',
+  'settings.themeAuto': 'Auto',
+  'settings.themeDay': 'Día',
+  'settings.themeNight': 'Noche',
+  'settings.themeHelp': 'Auto sigue el modo claro u oscuro de tu teléfono.',
   'settings.language': 'Idioma',
   'settings.timer': 'Timer',
   'settings.leadIn': 'Cuenta regresiva antes de empezar',
