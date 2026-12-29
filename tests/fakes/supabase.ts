@@ -23,7 +23,10 @@ export const fake = {
   /** Storage: "bucket/path" -> file size. Buckets not in `buckets` answer "Bucket not found". */
   files: new Map<string, number>(),
   buckets: new Set<string>(['avatars']),
+  /** Database functions (supabase.rpc), by name. Any other name answers an error. */
+  rpcs: {} as Record<string, (args?: Record<string, unknown>) => unknown>,
   reset() {
+    this.rpcs = {};
     this.files = new Map();
     this.buckets = new Set(['avatars']);
     this.tables = {};
@@ -259,7 +262,8 @@ export function createClient(_url: string, _key: string, _opts?: unknown) {
         };
       },
     },
-    rpc: async (name: string) => ({ data: null, error: { message: `fake supabase: no rpc ${name}` } }),
+    rpc: async (name: string, args?: Record<string, unknown>) =>
+      fake.rpcs[name] ? { data: fake.rpcs[name](args), error: null } : { data: null, error: { message: `fake supabase: no rpc ${name}` } },
     auth: {
       getUser: async (jwt: string) => {
         const user = fake.users[jwt];
