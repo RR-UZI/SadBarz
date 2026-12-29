@@ -104,6 +104,35 @@ describe('a new plan', () => {
   });
 });
 
+describe('weekly progression', () => {
+  it('keeps the weekly steps and deload weeks the app applies, only where they fit', async () => {
+    const strength = {
+      title: 'Fuerza',
+      format: 'sets',
+      items: [],
+      rows: [{ sets: 4, restSec: 120, items: [{ exerciseId: 'ex_pull', reps: 6, weightKg: 10, weekly: { kg: 2.5, reps: 9, seconds: 3 } }, { exerciseId: 'ex_fondos', reps: 8, weekly: { kg: 2.5 } }] }],
+      rounds: 1,
+    };
+    const emom = { title: 'EMOM', format: 'emom', items: [{ exerciseId: 'ex_push', reps: 10, weekly: { reps: 1 } }], rows: [], rounds: 10, weeklyRounds: 1 };
+    const amrap = { title: 'AMRAP', format: 'amrap', items: [{ exerciseId: 'ex_sentadilla', reps: 15 }], rows: [], rounds: 1, capSec: 600, weeklyRounds: 1 };
+    const days = PLAN.days.map((d, i) => (i === 0 ? { ...d, blocks: [d.blocks[0], strength, emom, amrap] } : d));
+    claude.answer = () => textMessage(JSON.stringify({ ...PLAN, days, deloadWeeks: [4, 4, 9] }));
+    await call(ASK);
+    await settle();
+    const row = fake.tables.coach_plans[0] as { status: string; plan: { deloadWeeks: number[]; days: { routine: { blocks: Record<string, unknown>[] } }[] } };
+    expect(row.status).toBe('review');
+    expect(row.plan.deloadWeeks).toEqual([4]);
+    const [, sets, em, am] = row.plan.days[0].routine.blocks as { rows: { items: Record<string, unknown>[] }[]; items: Record<string, unknown>[]; weeklyRounds?: number }[];
+    // +kg only with added weight, reps capped at 3, no seconds on a reps target.
+    expect(sets.rows[0].items[0].weekly).toEqual({ kg: 2.5, reps: 3 });
+    expect(sets.rows[0].items[1].weekly).toBeUndefined();
+    expect(em.items[0].weekly).toEqual({ reps: 1 });
+    expect(em.weeklyRounds).toBe(1);
+    expect(am.weeklyRounds).toBeUndefined();
+    expect(JSON.stringify(claude.calls[0])).toContain('The app applies it by itself');
+  });
+});
+
 describe('one plan at a time', () => {
   it('answers with the plan already waiting for review instead of writing another', async () => {
     fake.tables.coach_plans = [{ id: 'p-old', user_id: 'u1', status: 'review', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }];

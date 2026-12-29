@@ -106,6 +106,8 @@ export async function planError(id: string): Promise<string | null> {
 export interface CoachPlan {
   summary: string;
   progression: string;
+  /** Deload weeks (1 = the first week): the app lowers the volume those weeks (lib/progression). */
+  deloadWeeks?: number[];
   days: { day: number; routine: Routine }[];
 }
 
@@ -285,6 +287,8 @@ export interface MyPlan {
   weeks: PlanWeeks;
   startDate: string; // YYYY-MM-DD, the first day of week 1
   progression: string;
+  /** Deload weeks (1 = the first week). */
+  deloadWeeks?: number[];
   /** One routine per training day (0 = Monday), in day order. */
   days: { day: number; routine: Routine }[];
   /** Exercises the routines use that may not be in this athlete's app (ones the coach created). */
@@ -316,6 +320,7 @@ function toMyPlan(row: {
     weeks: row.weeks,
     startDate: row.start_date ?? row.created_at.slice(0, 10),
     progression: plan.progression ?? '',
+    ...(plan.deloadWeeks?.length ? { deloadWeeks: plan.deloadWeeks } : {}),
     days: [...plan.days]
       .sort((a, b) => a.day - b.day)
       // A stable id per plan and day, so the workouts done can be matched to the plan's days.
