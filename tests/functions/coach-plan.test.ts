@@ -104,6 +104,91 @@ describe('a new plan', () => {
   });
 });
 
+describe('weekly progression', () => {
+  it('keeps the weekly steps and deload weeks the app applies, only where they fit', async () => {
+    const strength = {
+      title: 'Fuerza',
+      format: 'sets',
+      items: [],
+      rows: [{ sets: 4, restSec: 120, items: [{ exerciseId: 'ex_pull', reps: 6, weightKg: 10, weekly: { kg: 2.5, reps: 9, seconds: 3 } }, { exerciseId: 'ex_fondos', reps: 8, weekly: { kg: 2.5 } }] }],
+      rounds: 1,
+    };
+    const emom = { title: 'EMOM', format: 'emom', items: [{ exerciseId: 'ex_push', reps: 10, weekly: { reps: 1 } }], rows: [], rounds: 10, weeklyRounds: 1 };
+    const amrap = { title: 'AMRAP', format: 'amrap', items: [{ exerciseId: 'ex_sentadilla', reps: 15 }], rows: [], rounds: 1, capSec: 600, weeklyRounds: 1 };
+    const days = PLAN.days.map((d, i) => (i === 0 ? { ...d, blocks: [d.blocks[0], strength, emom, amrap] } : d));
+    claude.answer = () => textMessage(JSON.stringify({ ...PLAN, days, deloadWeeks: [4, 4, 9] }));
+    await call(ASK);
+    await settle();
+    const row = fake.tables.coach_plans[0] as { status: string; plan: { deloadWeeks: number[]; days: { routine: { blocks: Record<string, unknown>[] } }[] } };
+    expect(row.status).toBe('review');
+    expect(row.plan.deloadWeeks).toEqual([4]);
+    const [, sets, em, am] = row.plan.days[0].routine.blocks as { rows: { items: Record<string, unknown>[] }[]; items: Record<string, unknown>[]; weeklyRounds?: number }[];
+    // +kg only with added weight, reps capped at 3, no seconds on a reps target.
+    expect(sets.rows[0].items[0].weekly).toEqual({ kg: 2.5, reps: 3 });
+    expect(sets.rows[0].items[1].weekly).toBeUndefined();
+    expect(em.items[0].weekly).toEqual({ reps: 1 });
+    expect(em.weeklyRounds).toBe(1);
+    expect(am.weeklyRounds).toBeUndefined();
+    expect(JSON.stringify(claude.calls[0])).toContain('The app applies it by itself');
+  });
+});
+
+describe('weekly steps for a plan written before them', () => {
+  const old = () => ({
+    summary: 'Fuerza.',
+    progression: 'Cada semana +2.5 kg en las dominadas con lastre y una ronda más en el EMOM.',
+    days: [
+      {
+        day: 0,
+        routine: {
+          id: 'rt_1',
+          name: 'Lunes · Fuerza',
+          blocks: [
+            { id: 'b0', title: 'Calentamiento', format: 'circuit', items: [{ id: 'i0', exerciseId: 'ex_push', reps: 10 }], rows: [], rounds: 2 },
+            { id: 'b1', title: 'Fuerza', format: 'sets', items: [], rows: [{ id: 'r1', sets: 4, restSec: 120, items: [{ id: 'i1', exerciseId: 'ex_pull', reps: 6, weightKg: 10 }] }], rounds: 1 },
+            { id: 'b2', title: 'EMOM', format: 'emom', items: [{ id: 'i2', exerciseId: 'ex_fondos', reps: 10 }], rows: [], rounds: 10 },
+          ],
+        },
+      },
+    ],
+  });
+  beforeEach(() => {
+    fake.tables.coach_plans = [{ id: 'p-old', user_id: 'u1', status: 'approved', weeks: 4, plan: old(), approved_plan: null, input: { exercises: EXERCISES } }];
+  });
+  const shown = () => (fake.tables.coach_plans[0] as { plan: Record<string, unknown> & { days: { routine: { blocks: { rows: { items: Record<string, unknown>[] }[]; items: Record<string, unknown>[]; weeklyRounds?: number }[] } }[] } }).plan;
+
+  it("reads the plan's progression sentence into steps, once", async () => {
+    claude.answer = () => textMessage(JSON.stringify({ items: [{ ref: 'd0.b1.i0', kg: 2.5 }, { ref: 'd0.b0.i0', kg: 2.5 }], blocks: [{ ref: 'd0.b2', rounds: 1 }], deloadWeeks: [] }));
+    expect((await call({ addSteps: 'p-old' })).json).toEqual({ added: 1 });
+    const plan = shown();
+    expect(plan.stepsAdded).toBe(true);
+    expect(plan.days[0].routine.blocks[1].rows[0].items[0].weekly).toEqual({ kg: 2.5 });
+    expect(plan.days[0].routine.blocks[0].items[0].weekly).toBeUndefined(); // no added weight there
+    expect(plan.days[0].routine.blocks[2].weeklyRounds).toBe(1);
+    expect(JSON.stringify(claude.calls[0])).toContain('d0.b1.i0 | Pull ups 6 reps +10kg');
+    // Asked again: nothing changes and Claude isn't called.
+    expect((await call({ addSteps: 'p-old' })).json).toEqual({ added: 0 });
+    expect(claude.calls).toHaveLength(1);
+  });
+
+  it("writes the steps in Uzi's edited version when there is one", async () => {
+    (fake.tables.coach_plans[0] as Record<string, unknown>).approved_plan = old();
+    claude.answer = () => textMessage(JSON.stringify({ items: [{ ref: 'd0.b1.i0', kg: 2.5 }], blocks: [], deloadWeeks: [] }));
+    await call({ addSteps: 'p-old' });
+    const row = fake.tables.coach_plans[0] as { plan: { stepsAdded?: boolean }; approved_plan: { stepsAdded?: boolean } };
+    expect(row.approved_plan.stepsAdded).toBe(true);
+    expect(row.plan.stepsAdded).toBeUndefined();
+  });
+
+  it("is only for the athlete's own approved plan", async () => {
+    fake.users['other-jwt'] = { id: 'u3', app_metadata: { plan: 'pro' }, user_metadata: { profile: PROFILE } };
+    expect((await call({ addSteps: 'p-old' }, 'other-jwt')).status).toBe(404);
+    (fake.tables.coach_plans[0] as Record<string, unknown>).status = 'review';
+    expect((await call({ addSteps: 'p-old' })).status).toBe(409);
+    expect(claude.calls).toHaveLength(0);
+  });
+});
+
 describe('one plan at a time', () => {
   it('answers with the plan already waiting for review instead of writing another', async () => {
     fake.tables.coach_plans = [{ id: 'p-old', user_id: 'u1', status: 'review', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }];
