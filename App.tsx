@@ -18,7 +18,7 @@ import { AuthScreen } from './src/screens/AuthScreen';
 import { HealthScreen } from './src/screens/HealthScreen';
 import { HistoryScreen, WorkoutDetailScreen } from './src/screens/HistoryScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
-import { ProfileScreen, RecordEditorScreen } from './src/screens/ProfileScreen';
+import { ProfileScreen, RecordEditorScreen, RecordScreen } from './src/screens/ProfileScreen';
 import { ExerciseReviewScreen } from './src/screens/ExerciseReviewScreen';
 import { EditProfileScreen, OnboardingScreen } from './src/screens/OnboardingScreen';
 import { RoutineDetailScreen } from './src/screens/RoutineDetailScreen';
@@ -200,6 +200,8 @@ function renderRoute(r: Route) {
       return <DeleteAccountScreen />;
     case 'profile':
       return <ProfileScreen />;
+    case 'record':
+      return <RecordScreen id={r.id} />;
     case 'editRecord':
       return <RecordEditorScreen id={r.id} draft={r.draft} />;
     case 'coachReview':
