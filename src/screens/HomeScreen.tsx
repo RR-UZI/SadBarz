@@ -62,8 +62,11 @@ export function HomeScreen() {
   );
   const myPlan = useMyPlan();
   const planToday = !!myPlan && planTiming(myPlan, isoDay(Date.now())).phase === 'active' && myPlan.days.some((d) => d.day === today);
-  // Without today's plan routine, the first suggestion gets the big card.
-  const hero = planToday ? undefined : quick[0];
+  // A Pro athlete with no plan yet asks for one in the big card's spot, so they don't have to scroll for it.
+  const coachReady = user?.plan === 'pro' && !!user.profile && !proMissing;
+  const askOnTop = coachReady && myPlan === null;
+  // Without today's plan routine (and nothing to ask for), the first suggestion gets the big card.
+  const hero = planToday || askOnTop ? undefined : quick[0];
   const rest = hero ? quick.slice(1) : quick;
   const round = { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' } as const;
 
@@ -145,6 +148,8 @@ export function HomeScreen() {
       {/* The coach's approved plan: today's routine first, it's what they came for. */}
       <MyPlanHomeCard />
 
+      {askOnTop ? <CoachCard hero /> : null}
+
       {hero ? (
         <View style={{ marginBottom: space.lg }}>
           <HeroCard
@@ -193,8 +198,8 @@ export function HomeScreen() {
       {user?.admin ? <ExerciseReviewHomeCard /> : null}
       {user?.admin ? <UsersHomeCard /> : null}
 
-      <Section title={t('home.coachTitle')} right={<Badge label="PRO" color={colors.accentInk} textColor={colors.accentText} />}>
-        {user?.plan === 'pro' && user.profile && !proMissing ? (
+      {askOnTop ? null : <Section title={t('home.coachTitle')} right={<Badge label="PRO" color={colors.accentInk} textColor={colors.accentText} />}>
+        {coachReady ? (
           <CoachCard />
         ) : (
           <Card style={{ borderColor: colors.faint, borderStyle: 'dashed' }}>
@@ -211,7 +216,7 @@ export function HomeScreen() {
             ) : null}
           </Card>
         )}
-      </Section>
+      </Section>}
 
       <Txt variant="tiny" color={colors.faint} style={{ textAlign: 'center', marginTop: space.xl }}>
         {t('home.prototype')}
