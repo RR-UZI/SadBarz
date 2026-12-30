@@ -341,3 +341,28 @@ test('without internet a bar says workouts are saved, the coach waits, and it cl
   await expect(page.getByTestId('offline-bar')).toHaveCount(0, { timeout: 6000 });
   expect(errors).toEqual([]);
 });
+
+test("the profile shows the top lifts, and a lift opens its history", async ({ page }) => {
+  const errors = watchErrors(page);
+  const records = [
+    { id: 'r1', name: 'Fondos', exerciseId: 'ex_fondos', unit: 'kg', value: 100, reps: 1, date: '2026-10-25', updatedAt: 2 },
+    { id: 'r0', name: 'Fondos', exerciseId: 'ex_fondos', unit: 'kg', value: 80, reps: 1, date: '2026-08-02', updatedAt: 1 },
+    { id: 'r2', name: 'Pull ups', exerciseId: 'ex_pull', unit: 'kg', value: 70, reps: 1, date: '2026-10-25', updatedAt: 3 },
+  ];
+  await signIn(page, { plan: 'pro', language: 'en', data: { records } });
+  await page.getByRole('button', { name: 'My profile' }).first().click();
+
+  await expect(page.getByText('Top lifts', { exact: true })).toBeVisible();
+  await expect(page.getByText('🏆 Best · Fondos')).toBeVisible();
+  await expect(page.getByText('▲ 20 kg since your first mark')).toBeVisible();
+  await expect(page.getByText('1.4× bodyweight · Oct 25')).toBeVisible();
+
+  await page.getByText('🏆 Best · Fondos').click();
+  await expect(page.getByText('History', { exact: true })).toBeVisible();
+  await expect(page.getByText('+80 kg × 1', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Profile photo' }).click();
+  await expect(page.getByText('Add photo', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

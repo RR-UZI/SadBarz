@@ -18,6 +18,7 @@ export type Route =
   | { name: 'editProfile' }
   | { name: 'deleteAccount' }
   | { name: 'profile' }
+  | { name: 'record'; id: string }
   | { name: 'editRecord'; id?: string; draft?: Partial<PersonalRecord> }
   | { name: 'coachReview' }
   | { name: 'coachPlan'; id: string }
