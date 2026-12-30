@@ -426,6 +426,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data, error } = await supabase.auth.updateUser({ data: { pro_interest_at: new Date().toISOString() } });
       if (error) return { ok: false, error: mapError(error) };
       setUser(fromSupabaseUser(data.user));
+      // TEMPORARY test that emails arrive: remove this line with supabase/functions/pro-request-email.
+      supabase.functions.invoke('pro-request-email', { body: {} }).catch(() => {});
       return { ok: true, value: undefined };
     } catch {
       return { ok: false, error: 'network' };

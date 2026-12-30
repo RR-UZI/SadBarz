@@ -80,6 +80,8 @@ The onboarding answers are saved in the account's user metadata under `profile` 
 
 **Free vs Pro.** Free accounts keep up to 5 of their own routines (`FREE_ROUTINE_LIMIT` in `src/lib/plan.ts`; the example routines don't count). Creating or duplicating a 6th opens the Pro pop-up instead (`src/components/ProHost.tsx`), whose "Quiero Pro" button stores `pro_interest_at` in the user's metadata until payments exist. An account is Pro when its **app_metadata** has `"plan": "pro"`. Only the server can set that, so users can't upgrade themselves. **Admins give or take away Pro in the app: Home → Usuarios** lists every account (search by email or name) with a Pro switch. It needs `supabase/migrations/20261103010000_admin_users.sql` run once in the SQL Editor (two admin-only functions, `admin_list_users` and `admin_set_plan`). The person sees the change the next time they open the app (the app refreshes the session when it comes back to the front, at most every 5 minutes). By hand instead, in the SQL Editor:
 
+**Test email when asking for Pro (temporary).** Tapping "Quiero Pro" also calls the Edge Function `pro-request-email`, which emails that person through Resend: Pro opens in about 2 weeks, be patient. It's only there to check that emails arrive. Deploy it like the others (Edge Functions → Deploy a new function → Via Editor, name `pro-request-email`, paste `supabase/functions/pro-request-email/index.ts`, turn "Verify JWT" off if calls fail with "Invalid JWT"); it uses the `RESEND_API_KEY` secret already saved. To remove it, delete that folder, its test and the marked line in `markProInterest` (`src/store/Auth.tsx`).
+
 ```sql
 update auth.users set raw_app_meta_data = raw_app_meta_data || '{"plan":"pro"}'::jsonb where email = 'their@email.com';
 ```
