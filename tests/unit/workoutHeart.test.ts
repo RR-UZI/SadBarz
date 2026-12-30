@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fetchHeart, heartColumns, zoneOf } from '../../src/lib/workoutHeart';
+import { fetchHeart, heartColumns, recoveryRange, restsOf, zoneOf } from '../../src/lib/workoutHeart';
 import type { Workout } from '../../src/types';
 
 describe('zoneOf', () => {
@@ -57,9 +57,45 @@ describe('preview heart rate', () => {
     expect(at(100)).toBeLessThan(at(35) - 20);
     expect(heart.summary.maxHr).toBe(190);
     expect(heart.summary.peak).toMatchObject({ k: 'work', b: 0 });
-    expect(heart.summary.rests).toEqual([expect.objectContaining({ b: 0, n: 1, t: 40, sec: 70 })]);
+    expect(heart.summary.rests).toEqual([
+      expect.objectContaining({ b: 0, n: 1, t: 40, sec: 70 }),
+      expect.objectContaining({ b: 0, n: 2, t: 150, sec: 50, drop: null }), // the end: too short
+    ]);
     expect(heart.summary.recovery!.count).toBe(1);
     expect(heart.summary.blocks).toEqual([expect.objectContaining({ b: 0, workSec: 80 })]);
     expect(heart.summary.zones.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(200);
+  });
+});
+
+describe('recovery', () => {
+  // Two blocks: sets with a 60 s rest, then a 90 s break between blocks (review screen, rest, lead-in).
+  const timeline = [
+    { t: 0, k: 'work' as const, b: 0, n: 1 },
+    { t: 30, k: 'rest' as const, b: 0, n: 1 },
+    { t: 90, k: 'work' as const, b: 0, n: 2 },
+    { t: 120, k: 'idle' as const },
+    { t: 140, k: 'rest' as const },
+    { t: 200, k: 'leadin' as const, b: 1 },
+    { t: 210, k: 'work' as const, b: 1, n: 1 },
+    { t: 240, k: 'pause' as const, b: 1, n: 1 },
+    { t: 300, k: 'work' as const, b: 1, n: 1 },
+  ];
+  const bpm = (t: number) => (t < 30 ? 160 : t < 90 ? 140 : t < 120 ? 168 : t < 210 ? 130 : 150);
+  const samples: [number, number][] = Array.from({ length: 66 }, (_, i) => [i * 5, bpm(i * 5)]);
+
+  it('counts the rests in a block and the break between blocks, not a pause in a set', () => {
+    const rests = restsOf(samples, timeline, 330);
+    expect(rests).toEqual([
+      { b: 0, n: 1, t: 30, sec: 60, from: 160, at60: 140, drop: 20 },
+      { b: 0, n: 2, t: 120, sec: 90, from: 168, at60: 130, drop: 38 },
+    ]);
+  });
+
+  it('gives the best, the lowest and the average drop', () => {
+    const range = recoveryRange(restsOf(samples, timeline, 330))!;
+    expect(range.best).toMatchObject({ b: 0, n: 2, drop: 38 });
+    expect(range.worst).toMatchObject({ b: 0, n: 1, drop: 20 });
+    expect(range).toMatchObject({ avg: 29, count: 2 });
+    expect(recoveryRange([{ t: 0, sec: 20, from: 150, at60: null, drop: null }])).toBeNull();
   });
 });

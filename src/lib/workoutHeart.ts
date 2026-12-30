@@ -4,7 +4,7 @@
 import { enqueueExport, flushExports, type ExportBody, type SendResult } from './exportQueue';
 import { fn } from './health';
 import { supabase } from './supabase';
-import { spans } from './timeline';
+import { type Mark, spans } from './timeline';
 import type { Workout } from '../types';
 
 export interface HeartRest {
@@ -77,6 +77,55 @@ export function heartColumns(samples: [number, number][], totalSec: number, coun
   return cols;
 }
 
+// ---------- Recovery ----------
+
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+/**
+ * The rests after work, worked out from the samples and the timeline (as health-google does, so workouts
+ * saved before it counted the breaks between blocks get them too). A rest runs from the end of the work
+ * until the next work, through any pause, review screen or lead-in on the way; a pause in the middle of a
+ * set isn't one. Labelled with the set or round it came after.
+ */
+export function restsOf(samples: [number, number][], timeline: Mark[] | undefined, totalSec: number): HeartRest[] {
+  const parts = spans(timeline, totalSec);
+  const inRange = (from: number, to: number) => samples.filter(([t]) => t >= from && t < to).map(([, b]) => b);
+  const out: HeartRest[] = [];
+  parts.forEach((w, i) => {
+    const next = parts[i + 1];
+    if (w.k !== 'work' || !next || (next.k !== 'rest' && next.k !== 'idle')) return;
+    let j = i + 1;
+    while (j < parts.length && parts[j].k !== 'work') j++;
+    const start = next.start;
+    const end = j < parts.length ? parts[j].start : parts[j - 1].end;
+    if (end - start < 15) return;
+    const near = inRange(start - 10, start + 5);
+    if (!near.length) return;
+    const from = Math.max(...near);
+    const sec = Math.round(end - start);
+    const after = sec >= 55 ? inRange(start + 55, Math.min(start + 66, end)) : [];
+    const at60 = after.length ? Math.round(mean(after)) : null;
+    out.push({ ...(w.b != null ? { b: w.b } : {}), ...(w.n != null ? { n: w.n } : {}), t: start, sec, from, at60, drop: at60 != null ? from - at60 : null });
+  });
+  return out;
+}
+
+export interface RecoveryRange {
+  best: HeartRest; // the biggest drop
+  worst: HeartRest; // the smallest drop
+  avg: number;
+  count: number;
+}
+
+/** The best, worst and average drop of the rests that lasted a minute. null = none did. */
+export function recoveryRange(rests: HeartRest[]): RecoveryRange | null {
+  const measured = rests.filter((r) => r.drop != null);
+  if (!measured.length) return null;
+  const best = measured.reduce((a, r) => (r.drop! > a.drop! ? r : a));
+  const worst = measured.reduce((a, r) => (r.drop! < a.drop! ? r : a));
+  return { best, worst, avg: Math.round(mean(measured.map((r) => r.drop!))), count: measured.length };
+}
+
 // ---------- Preview: a made-up heart rate that follows the timeline ----------
 
 function previewHeart(w: Workout, age = 30): WorkoutHeart | null {
@@ -102,14 +151,7 @@ function previewHeart(w: Workout, age = 30): WorkoutHeart | null {
     const z = zoneOf(b, maxHr);
     if (z > 0) zones[z - 1] += 5;
   }
-  const at = (t: number) => samples.find(([s]) => s >= t)?.[1] ?? null;
-  const rests: HeartRest[] = parts
-    .filter((p, i) => p.k === 'rest' && parts[i - 1]?.k === 'work' && p.end - p.start >= 15)
-    .map((p) => {
-      const from = at(p.start) ?? 0;
-      const at60 = p.end - p.start >= 55 ? at(p.start + 60) : null;
-      return { ...(p.b != null ? { b: p.b } : {}), ...(p.n != null ? { n: p.n } : {}), t: p.start, sec: Math.round(p.end - p.start), from, at60, drop: at60 != null ? from - at60 : null };
-    });
+  const rests = restsOf(samples, w.timeline, total);
   const drops = rests.flatMap((r) => (r.drop != null ? [r.drop] : []));
   const avg = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
   return {
