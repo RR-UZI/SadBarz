@@ -60,6 +60,7 @@ async function signIn(page: Page, opts: { plan: 'pro' | 'free'; language: 'en' |
     localStorage.clear();
     localStorage.setItem('sadbarz:preview-accounts', JSON.stringify({ 'athlete@example.com': { id: 'u1', name: 'Alex', hash: 'x', plan, profile } }));
     localStorage.setItem('sadbarz:preview-session', 'athlete@example.com');
+    localStorage.setItem('sadbarz:age-check', JSON.stringify({ version: 1, birthYear: 1995, birthMonth: 3, answeredAt: 'x', termsVersion: 1 }));
     const settings = { language, ...((data?.settings as object) ?? {}) };
     localStorage.setItem('sadbarz:v1:u1', JSON.stringify({ workouts, ...data, settings }));
     for (const [k, v] of Object.entries(extra ?? {})) localStorage.setItem(k, v);
@@ -83,6 +84,25 @@ function watchErrors(page: Page) {
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 
+/** Answers the age question (in Spanish) with March of `year`. */
+async function answerAge(page: Page, year: number) {
+  await expect(page.getByText('¿Cuándo naciste?', { exact: true })).toBeVisible();
+  await page.getByText('Mes', { exact: true }).last().click();
+  await page.getByText('Marzo', { exact: true }).click();
+  await page.getByText('Año', { exact: true }).last().click();
+  await page.getByText(String(year), { exact: true }).click();
+  await page.getByText('Continuar', { exact: true }).click();
+}
+
+/** A new phone in Spanish, at the age question. */
+async function freshInSpanish(page: Page) {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByText('Español', { exact: true }).click();
+  await page.getByText('Continuar', { exact: true }).click();
+}
+
 test('a new athlete picks Spanish on a US phone, signs up and finishes the questions in Spanish', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
@@ -94,6 +114,7 @@ test('a new athlete picks Spanish on a US phone, signs up and finishes the quest
   await page.getByText('Español', { exact: true }).click();
   await expect(page.getByText('Elige tu idioma', { exact: true })).toBeVisible();
   await page.getByText('Continuar', { exact: true }).click();
+  await answerAge(page, 1995);
 
   await page.getByText('Crear cuenta', { exact: true }).first().click();
   await page.getByPlaceholder('Cómo te llamamos').fill('Alex');
@@ -116,6 +137,56 @@ test('a new athlete picks Spanish on a US phone, signs up and finishes the quest
   await page.getByText('Guardar y empezar', { exact: true }).click();
 
   await expect(tab(page, 'Inicio')).toBeVisible();
+  // The age answer went to the account too.
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sadbarz:preview-accounts') ?? '{}')['alex@example.com']?.ageCheck);
+  expect(saved).toMatchObject({ birthYear: 1995, birthMonth: 3, termsVersion: 1 });
+  expect(errors).toEqual([]);
+});
+
+test('under 13 can not sign up, and going back does not open the question again', async ({ page }) => {
+  const errors = watchErrors(page);
+  await freshInSpanish(page);
+  await answerAge(page, new Date().getFullYear() - 10);
+  await expect(page.getByText('Todavía no puedes usar SadBarz', { exact: true })).toBeVisible();
+  await expect(page.getByText('Crear cuenta', { exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Todavía no puedes usar SadBarz', { exact: true })).toBeVisible();
+  await expect(page.getByText('¿Cuándo naciste?', { exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('13 to 17 needs a parent or guardian to accept before signing up, and the acceptance is kept', async ({ page }) => {
+  const errors = watchErrors(page);
+  await freshInSpanish(page);
+  await answerAge(page, new Date().getFullYear() - 15);
+  await expect(page.getByText('Tu mamá, papá o tutor tiene que aceptar', { exact: true })).toBeVisible();
+  await page.getByText('Aceptar y continuar', { exact: true }).click();
+  await expect(page.getByText('Escribe el nombre completo de la madre, padre o tutor.')).toBeVisible();
+  const fields = page.locator('input');
+  await fields.nth(0).fill('María López');
+  await fields.nth(1).fill('Maria@Example.com');
+  await page.getByText('Aceptar y continuar', { exact: true }).click();
+  await expect(page.getByText('Marca la casilla para aceptar.')).toBeVisible();
+  await page.getByRole('checkbox').click();
+  await page.getByText('Aceptar y continuar', { exact: true }).click();
+  await expect(page.getByText('Crear cuenta', { exact: true })).toBeVisible();
+
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('sadbarz:age-check') ?? 'null'));
+  expect(kept.guardian).toMatchObject({ name: 'María López', email: 'maria@example.com', termsVersion: 1 });
+  await page.reload();
+  await expect(page.getByText('Crear cuenta', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('an account that signed in before the age was asked gets the question once', async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page, { plan: 'free', language: 'es' });
+  await page.evaluate(() => localStorage.removeItem('sadbarz:age-check'));
+  await page.reload();
+  await answerAge(page, 1990);
+  await expect(tab(page, 'Inicio')).toBeVisible();
+  await page.reload();
+  await expect(tab(page, 'Inicio')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -130,10 +201,10 @@ test.describe('on a Mexican phone', () => {
     await expect(options.first()).toContainText('Español');
     await expect(options.first()).toBeChecked();
     await page.getByText('Continuar', { exact: true }).click();
-    await expect(page.getByText('Crear cuenta', { exact: true })).toBeVisible();
+    await expect(page.getByText('¿Cuándo naciste?', { exact: true })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText('Crear cuenta', { exact: true })).toBeVisible();
+    await expect(page.getByText('¿Cuándo naciste?', { exact: true })).toBeVisible();
     await expect(page.getByText('Elige tu idioma', { exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -339,11 +410,11 @@ test('an athlete deletes their account from Settings, and it and its data are go
   await expect(page.getByText('¿Eliminar la cuenta athlete@example.com y todo lo que tiene? No se puede deshacer.')).toBeVisible();
   await page.getByText('Eliminar', { exact: true }).last().click();
 
-  // Back at the sign-in screen, with nothing of the account left in the browser.
-  await expect(page.getByText('Ya tengo cuenta', { exact: true })).toBeVisible();
+  // Back at the start (the age question), with nothing of the account left in the browser.
+  await expect(page.getByText('¿Cuándo naciste?', { exact: true })).toBeVisible();
   const left = await page.evaluate(() => ({
     accounts: JSON.parse(localStorage.getItem('sadbarz:preview-accounts') ?? '{}'),
-    keys: Object.keys(localStorage).filter((k) => k.includes('u1') || k === 'sadbarz:preview-session'),
+    keys: Object.keys(localStorage).filter((k) => k.includes('u1') || k === 'sadbarz:preview-session' || k === 'sadbarz:age-check'),
   }));
   expect(left).toEqual({ accounts: {}, keys: [] });
   expect(errors).toEqual([]);

@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { asAgeCheck, type AgeCheck } from '../lib/ageCheck';
 import { deleteOnServer, forgetOnDevice, type DeleteResult } from '../lib/account';
 import type { Plan } from '../lib/plan';
 import { asProfile } from '../lib/profile';
@@ -20,6 +21,9 @@ export interface Account {
   plan: Plan;
   /** Uzi's account: `admin: true` in app_metadata, which only the server can set. Sees the Free/Pro switch. */
   admin: boolean;
+  /** Birth month and year, and the guardian's consent for 13 to 17 (lib/ageCheck). Null until it's copied
+   * from the phone after signing in. */
+  ageCheck: AgeCheck | null;
 }
 
 // Each maps to an 'auth.error.*' string.
@@ -64,6 +68,8 @@ interface AuthValue {
   setNewPassword: (password: string) => Promise<AuthResult>;
   /** Saves the onboarding answers to the account. */
   saveProfile: (profile: Profile) => Promise<AuthResult>;
+  /** Saves the age answer (and guardian consent) to the account, and keeps a record of the acceptance. */
+  saveAgeCheck: (check: AgeCheck) => Promise<AuthResult>;
   /** Notes on the account that the user asked for Pro (before payments exist), so they can be told when it opens. */
   markProInterest: () => Promise<AuthResult>;
   /** Admin only: show the app as Free or Pro on this device. Doesn't change the real plan. */
@@ -91,7 +97,7 @@ async function lastAccount(): Promise<Account | null> {
   }
 }
 
-type PreviewAccounts = Record<string, { id: string; name: string; hash: string; profile?: Profile; plan?: Plan }>;
+type PreviewAccounts = Record<string, { id: string; name: string; hash: string; profile?: Profile; plan?: Plan; ageCheck?: AgeCheck }>;
 
 export function validEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
@@ -125,6 +131,7 @@ function fromSupabaseUser(u: { id: string; email?: string; user_metadata?: Recor
     profile: asProfile(meta.profile),
     plan: u.app_metadata?.plan === 'pro' ? 'pro' : 'free',
     admin: u.app_metadata?.admin === true,
+    ageCheck: asAgeCheck(meta.age_check),
   };
 }
 
@@ -149,7 +156,7 @@ function mapError(e: { code?: string; message?: string; status?: number } | null
 
 // The preview keeps accounts only on this device, for trying the app, so every preview account gets the switch.
 function previewUser(email: string, acc: PreviewAccounts[string]): Account {
-  return { id: acc.id, email, name: acc.name, profile: asProfile(acc.profile), plan: acc.plan === 'pro' ? 'pro' : 'free', admin: true };
+  return { id: acc.id, email, name: acc.name, profile: asProfile(acc.profile), plan: acc.plan === 'pro' ? 'pro' : 'free', admin: true, ageCheck: asAgeCheck(acc.ageCheck) };
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -346,7 +353,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     accounts[email] = { id, name, hash: hashPassword(email, password) };
     await AsyncStorage.setItem(PREVIEW_ACCOUNTS, JSON.stringify(accounts));
     await AsyncStorage.setItem(PREVIEW_SESSION, email);
-    setUser({ id, email, name, profile: null, plan: 'free', admin: true });
+    setUser({ id, email, name, profile: null, plan: 'free', admin: true, ageCheck: null });
     return { ok: true, value: false };
   }, []);
 
@@ -420,6 +427,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user],
   );
 
+  const saveAgeCheck = useCallback(
+    async (check: AgeCheck): Promise<AuthResult> => {
+      if (!user) return { ok: false, error: 'unknown' };
+      if (supabase) {
+        try {
+          // On the account, so every device knows it (and the app's gate reads it from there).
+          const { data, error } = await supabase.auth.updateUser({ data: { age_check: check } });
+          if (error) return { ok: false, error: mapError(error) };
+          // And a row the athlete can add but never change or delete: the record of who accepted what, when.
+          // Best effort: the table may not be created yet, and the account already holds the same answer.
+          const g = check.guardian;
+          await supabase
+            .from('age_consents')
+            .insert({
+              user_id: data.user.id,
+              birth_year: check.birthYear,
+              birth_month: check.birthMonth,
+              answered_at: check.answeredAt || null,
+              terms_version: g?.termsVersion ?? check.termsVersion,
+              guardian_name: g?.name ?? null,
+              guardian_email: g?.email ?? null,
+              guardian_accepted_at: g?.acceptedAt ?? null,
+            })
+            .then(
+              () => {},
+              () => {},
+            );
+          setUser(fromSupabaseUser(data.user));
+          return { ok: true, value: undefined };
+        } catch {
+          return { ok: false, error: 'network' };
+        }
+      }
+      try {
+        const accounts: PreviewAccounts = JSON.parse((await AsyncStorage.getItem(PREVIEW_ACCOUNTS)) ?? '{}');
+        if (accounts[user.email]) {
+          accounts[user.email].ageCheck = check;
+          await AsyncStorage.setItem(PREVIEW_ACCOUNTS, JSON.stringify(accounts));
+        }
+      } catch {
+        // storage blocked: keep it for this visit only
+      }
+      setUser({ ...user, ageCheck: check });
+      return { ok: true, value: undefined };
+    },
+    [user],
+  );
+
   const markProInterest = useCallback(async (): Promise<AuthResult> => {
     if (!supabase) return { ok: true, value: undefined };
     try {
@@ -468,8 +523,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [signOut]);
 
   const value = useMemo<AuthValue>(
-    () => ({ ready, user: shown, mode, recovering, sessionLost, signInAgain, linkError, clearLinkError: () => setLinkError(null), signIn, signUp, canUseGoogle, signInWithGoogle, resetPassword, setNewPassword, saveProfile, markProInterest, setPlanView, signOut, deleteAccount }),
-    [ready, shown, mode, recovering, sessionLost, signInAgain, linkError, signIn, signUp, canUseGoogle, signInWithGoogle, resetPassword, setNewPassword, saveProfile, markProInterest, setPlanView, signOut, deleteAccount],
+    () => ({ ready, user: shown, mode, recovering, sessionLost, signInAgain, linkError, clearLinkError: () => setLinkError(null), signIn, signUp, canUseGoogle, signInWithGoogle, resetPassword, setNewPassword, saveProfile, saveAgeCheck, markProInterest, setPlanView, signOut, deleteAccount }),
+    [ready, shown, mode, recovering, sessionLost, signInAgain, linkError, signIn, signUp, canUseGoogle, signInWithGoogle, resetPassword, setNewPassword, saveProfile, saveAgeCheck, markProInterest, setPlanView, signOut, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

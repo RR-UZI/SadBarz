@@ -8,6 +8,7 @@ import { useT } from '../i18n';
 import type { DeleteError } from '../lib/account';
 import { confirm } from '../lib/confirm';
 import { useNav } from '../navigation';
+import { useAgeCheck } from '../store/AgeCheck';
 import { useAuth } from '../store/Auth';
 import { colors, space } from '../theme';
 
@@ -17,6 +18,7 @@ export function DeleteAccountScreen() {
   const t = useT();
   const nav = useNav();
   const { user, mode, deleteAccount } = useAuth();
+  const { forget: forgetAge } = useAgeCheck();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<DeleteError | null>(null);
   // Admin accounts run the app (reviews, approvals) and aren't deleted from here. In the preview every account is an admin.
@@ -27,6 +29,7 @@ export function DeleteAccountScreen() {
     setProblem(null);
     const res = await deleteAccount();
     if (res.ok) {
+      forgetAge();
       nav.reset('home');
       return;
     }

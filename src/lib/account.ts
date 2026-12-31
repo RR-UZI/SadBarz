@@ -18,6 +18,8 @@ export function localKeys(userId: string): string[] {
     'sadbarz:active-workout',
     'sadbarz:last-account',
     'sadbarz:plan-view',
+    // The age answer and the guardian's name and email (store/AgeCheck). Under 13 it's written back after.
+    'sadbarz:age-check',
   ];
 }
 
