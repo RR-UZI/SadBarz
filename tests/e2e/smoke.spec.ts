@@ -54,13 +54,13 @@ function workouts() {
 }
 
 /** Signs in a preview athlete (Pro or Free) with the app in `language`. */
-async function signIn(page: Page, opts: { plan: 'pro' | 'free'; language: 'en' | 'es'; extra?: Record<string, string>; data?: Record<string, unknown> }) {
+async function signIn(page: Page, opts: { plan: 'pro' | 'free'; language: 'en' | 'es'; extra?: Record<string, string>; data?: Record<string, unknown>; noAge?: boolean }) {
   await page.goto('/');
-  await page.evaluate(({ plan, language, profile, workouts, extra, data }) => {
+  await page.evaluate(({ plan, language, profile, workouts, extra, data, noAge }) => {
     localStorage.clear();
     localStorage.setItem('sadbarz:preview-accounts', JSON.stringify({ 'athlete@example.com': { id: 'u1', name: 'Alex', hash: 'x', plan, profile } }));
     localStorage.setItem('sadbarz:preview-session', 'athlete@example.com');
-    localStorage.setItem('sadbarz:age-check', JSON.stringify({ version: 1, birthYear: 1995, birthMonth: 3, answeredAt: 'x', termsVersion: 1 }));
+    if (!noAge) localStorage.setItem('sadbarz:age-check', JSON.stringify({ version: 1, birthYear: 1995, birthMonth: 3, answeredAt: 'x', termsVersion: 1 }));
     const settings = { language, ...((data?.settings as object) ?? {}) };
     localStorage.setItem('sadbarz:v1:u1', JSON.stringify({ workouts, ...data, settings }));
     for (const [k, v] of Object.entries(extra ?? {})) localStorage.setItem(k, v);
@@ -180,11 +180,12 @@ test('13 to 17 needs a parent or guardian to accept before signing up, and the a
 
 test('an account that signed in before the age was asked gets the question once', async ({ page }) => {
   const errors = watchErrors(page);
-  await signIn(page, { plan: 'free', language: 'es' });
-  await page.evaluate(() => localStorage.removeItem('sadbarz:age-check'));
-  await page.reload();
+  // Signed in already, with no age on the phone or the account.
+  await signIn(page, { plan: 'free', language: 'es', noAge: true });
   await answerAge(page, 1990);
   await expect(tab(page, 'Inicio')).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sadbarz:preview-accounts') ?? '{}')['athlete@example.com']?.ageCheck);
+  expect(saved).toMatchObject({ birthYear: 1990, birthMonth: 3 });
   await page.reload();
   await expect(tab(page, 'Inicio')).toBeVisible();
   expect(errors).toEqual([]);
