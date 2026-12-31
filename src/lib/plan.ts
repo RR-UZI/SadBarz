@@ -8,6 +8,9 @@ import type { Routine } from '../types';
 
 export type Plan = 'free' | 'pro';
 
+/** Pro prices in USD, shown on the web's Pro pop-up (hidden on phones until the in-app purchase exists). */
+export const PRO_PRICE = { month: 20, year: 160 };
+
 /** Own routines a free account can keep. The examples and routines from plan codes don't count. */
 export const FREE_ROUTINE_LIMIT = 5;
 

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, View } from 'react-native';
 
 import { useT } from '../i18n';
-import { FREE_ROUTINE_LIMIT, PRO_OFFER_SHOWN, registerProHost, type ProReason } from '../lib/plan';
+import { FREE_ROUTINE_LIMIT, PRO_OFFER_SHOWN, PRO_PRICE, registerProHost, type ProReason } from '../lib/plan';
 import { useAuth } from '../store/Auth';
 import { colors, radius, space } from '../theme';
 import { Badge, Button, Txt } from './ui';
@@ -60,7 +60,7 @@ export function ProHost() {
           </View>
           {PRO_OFFER_SHOWN ? (
             <>
-              <Txt variant="h2">{t('pro.price')}</Txt>
+              <Txt variant="h2">{t('pro.price', PRO_PRICE)}</Txt>
               {sent ? (
                 <Txt color={colors.success} style={{ fontWeight: '700' }}>
                   {t('pro.thanks')}

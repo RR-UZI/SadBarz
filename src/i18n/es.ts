@@ -732,7 +732,7 @@ export const es = {
   'pro.perk.coach': 'Coach IA: tu plan semanal y mensual según tus respuestas',
   'pro.perk.history': 'Historial completo, récords y gráficas',
   'pro.perk.health': 'Salud: sueño, ritmo cardiaco y recuperación con tu reloj',
-  'pro.price': 'USD 10 al mes · 14 días gratis',
+  'pro.price': 'USD {month} al mes o USD {year} al año · 14 días gratis',
   'pro.notInApp': 'Pro todavía no se puede contratar en la app.',
   'pro.cta': 'Quiero Pro',
   'pro.thanks': '¡Listo! Pro abre muy pronto y te avisamos a tu correo.',

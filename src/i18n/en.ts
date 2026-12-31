@@ -733,7 +733,7 @@ export const en: Record<StringKey, string> = {
   'pro.perk.coach': 'AI coach: your weekly and monthly plan from your answers',
   'pro.perk.history': 'Full history, records and charts',
   'pro.perk.health': 'Health: sleep, heart rate and recovery from your watch',
-  'pro.price': 'USD 10 a month · 14 days free',
+  'pro.price': 'USD {month} a month or USD {year} a year · 14 days free',
   'pro.notInApp': "Pro isn't available to buy in the app yet.",
   'pro.cta': 'I want Pro',
   'pro.thanks': 'Done! Pro opens very soon and we\'ll email you.',
