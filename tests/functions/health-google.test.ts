@@ -302,8 +302,12 @@ describe("one workout's heart rate", () => {
     // the peak is the start of the cool down, right after set 2
     expect(summary.peak).toEqual({ t: 160, bpm: 186, k: 'idle' });
     expect(summary.blocks).toEqual([{ b: 0, avg: 148, max: 179, workSec: 80 }]);
-    // the rest: from the end of set 1, a minute later (rests too short or not after work don't count)
-    expect(summary.rests).toEqual([{ b: 0, n: 1, t: 50, sec: 70, from: 168, at60: 132, drop: 36 }]);
+    // the rest: from the end of set 1, a minute later (the pause in a set doesn't count, and the 20 s
+    // cool down after set 2 is too short for a minute's drop)
+    expect(summary.rests).toEqual([
+      { b: 0, n: 1, t: 50, sec: 70, from: 168, at60: 132, drop: 36 },
+      { b: 0, n: 2, t: 160, sec: 20, from: 186, at60: null, drop: null },
+    ]);
     expect(summary.recovery).toEqual({ avg: 36, first: 36, last: 36, count: 1 });
     expect(summary.zones.reduce((a: number, b: number) => a + b, 0)).toBe(180);
 
@@ -411,6 +415,19 @@ describe('the session numbers', () => {
       series.push([t, inSet ? 170 : 170 - (40 - i * 10)]);
     }
     expect(hg.heartSummary(series, spans, 270, 30)!.recovery).toEqual({ avg: 30, first: 40, last: 20, count: 3 });
+  });
+
+  it('counts the break between blocks as a rest, through the review screen and the lead-in', () => {
+    const spans = [
+      { t: 0, k: 'work', b: 0, n: 3, end: 30 },
+      { t: 30, k: 'idle', end: 50 },
+      { t: 50, k: 'rest', end: 80 },
+      { t: 80, k: 'leadin', b: 1, end: 90 },
+      { t: 90, k: 'work', b: 1, n: 1, end: 120 },
+    ];
+    const series: [number, number][] = [];
+    for (let t = 0; t < 120; t += 5) series.push([t, t < 30 || t >= 90 ? 170 : 130]);
+    expect(hg.heartSummary(series, spans, 120, 30)!.rests).toEqual([{ b: 0, n: 3, t: 30, sec: 60, from: 170, at60: 130, drop: 40 }]);
   });
 });
 

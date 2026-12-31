@@ -254,8 +254,11 @@ test("Pro: a workout's page shows its heart rate, lined up with the sets and res
   await expect(page.getByText('♥ Heart rate')).toBeVisible();
   await expect(page.getByText(/^Peak: \d+ bpm in Fuerza, set \d$/)).toBeVisible();
   await expect(page.getByText('Time in each zone')).toBeVisible();
-  // one recovery row per rest, and the trend from the first to the last
-  await expect(page.getByText(/^Fuerza, set [1-4]$/)).toHaveCount(4);
+  // the best, average and lowest recovery (with where each happened), one row per rest, and the trend
+  await expect(page.getByText('Best', { exact: true })).toBeVisible();
+  await expect(page.getByText('Lowest', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^\d+ rests$/)).toBeVisible();
+  await expect(page.getByText(/^Fuerza, set [1-4]$/)).toHaveCount(6); // 4 rows, plus where the best and lowest were
   await expect(page.getByText(/^First rest −\d+ bpm, last −\d+ bpm$/)).toBeVisible();
   expect(errors).toEqual([]);
 });

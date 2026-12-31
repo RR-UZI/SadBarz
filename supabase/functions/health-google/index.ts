@@ -516,19 +516,25 @@ export function heartSummary(series: [number, number][], spans: Span[], duration
     return [{ b, avg: Math.round(mean(vals)), max: Math.max(...vals), workSec: Math.round(work.reduce((a, s) => a + s.end - s.t, 0)) }];
   });
 
-  // Rests after work: inside a block (between sets or rounds) and the breaks between blocks.
+  // Rests after work: inside a block (between sets or rounds) and the breaks between blocks. A rest runs
+  // from the end of the work until the next work, through any pause, review screen or lead-in on the way
+  // (a pause in the middle of a set isn't a rest). Labelled with the set or round it came after.
   const rests: Rest[] = [];
-  spans.forEach((s, i) => {
-    if (s.k !== 'rest' || s.end - s.t < 15) return;
-    const before = spans[i - 1];
-    if (!before || before.k !== 'work') return;
-    const near = inRange(s.t - 10, s.t + 5);
+  spans.forEach((w, i) => {
+    const next = spans[i + 1];
+    if (w.k !== 'work' || !next || (next.k !== 'rest' && next.k !== 'idle')) return;
+    let j = i + 1;
+    while (j < spans.length && spans[j].k !== 'work') j++;
+    const start = next.t;
+    const end = j < spans.length ? spans[j].t : spans[j - 1].end;
+    if (end - start < 15) return;
+    const near = inRange(start - 10, start + 5);
     if (!near.length) return;
     const from = Math.max(...near);
-    const sec = Math.round(s.end - s.t);
-    const after = sec >= 55 ? inRange(s.t + 55, Math.min(s.t + 66, s.end)) : [];
+    const sec = Math.round(end - start);
+    const after = sec >= 55 ? inRange(start + 55, Math.min(start + 66, end)) : [];
     const at60 = after.length ? Math.round(mean(after)) : null;
-    rests.push({ ...(s.b != null ? { b: s.b } : {}), ...(s.n != null ? { n: s.n } : {}), t: s.t, sec, from, at60, drop: at60 != null ? from - at60 : null });
+    rests.push({ ...(w.b != null ? { b: w.b } : {}), ...(w.n != null ? { n: w.n } : {}), t: start, sec, from, at60, drop: at60 != null ? from - at60 : null });
   });
   const drops = rests.flatMap((r) => (r.drop != null ? [r.drop] : []));
   const recovery = drops.length ? { avg: Math.round(mean(drops)), first: drops[0], last: drops[drops.length - 1], count: drops.length } : null;

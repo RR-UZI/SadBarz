@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { useT } from '../i18n';
 import { spans } from '../lib/timeline';
 import { clock } from '../lib/util';
-import { exportToGoogle, fetchHeart, heartColumns, savedHeart, type WorkoutHeart, zoneOf } from '../lib/workoutHeart';
+import { exportToGoogle, fetchHeart, heartColumns, type HeartRest, recoveryRange, restsOf, savedHeart, type WorkoutHeart, zoneOf } from '../lib/workoutHeart';
 import { useAuth } from '../store/Auth';
 import { colors, radius, space, themed } from '../theme';
 import type { Workout } from '../types';
@@ -93,6 +93,9 @@ export function WorkoutHeartCard({ workout: w }: { workout: Workout }) {
   const zoneTotal = s.zones.reduce((a, b) => a + b, 0);
   // Workouts from before SadBarz saved when each set and rest happened: no sets or rests to line up with.
   const timed = (w.timeline?.length ?? 0) > 0;
+  // Worked out again here, so workouts saved before the breaks between blocks counted get them too.
+  const measured = (timed ? restsOf(samples, w.timeline, total) : s.rests).filter((r) => r.drop != null);
+  const range = recoveryRange(measured);
 
   return (
     <Card>
@@ -188,25 +191,35 @@ export function WorkoutHeartCard({ workout: w }: { workout: Workout }) {
       <Txt variant="tiny" color={colors.faint} style={{ marginTop: 2 }}>
         {t('heart.recoveryHint')}
       </Txt>
-      {s.recovery ? (
+      {range ? (
         <View style={{ gap: 4, marginTop: space.sm }}>
-          {s.rests
-            .filter((r) => r.drop != null)
-            .slice(0, 12)
-            .map((r, i) => (
-              <Row key={i} style={{ justifyContent: 'space-between' }}>
-                <Txt variant="small" color={colors.muted} style={{ flex: 1 }} numberOfLines={1}>
-                  {whereText(t, w, r.b, r.n)}
-                </Txt>
-                <Txt variant="small">{`${r.from} → ${r.at60}`}</Txt>
-                <Txt variant="small" color={colors.success} style={{ width: 48, textAlign: 'right', fontWeight: '800' }}>
-                  {`−${r.drop}`}
-                </Txt>
-              </Row>
-            ))}
-          {s.recovery.count > 1 ? (
+          <Row style={{ alignItems: 'flex-start', gap: space.sm, marginBottom: space.sm }}>
+            <RecoveryNum label={t('heart.recoveryBest')} rest={range.best} where={whereText(t, w, range.best.b, range.best.n)} />
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <Txt variant="h2">{`−${range.avg}`}</Txt>
+              <Txt variant="tiny" color={colors.muted}>
+                {t('heart.recoveryAvg')}
+              </Txt>
+              <Txt variant="tiny" color={colors.faint} style={{ marginTop: 2, textAlign: 'center' }}>
+                {t(range.count === 1 ? 'heart.recoveryRest' : 'heart.recoveryRests', { n: range.count })}
+              </Txt>
+            </View>
+            <RecoveryNum label={t('heart.recoveryWorst')} rest={range.worst} where={whereText(t, w, range.worst.b, range.worst.n)} />
+          </Row>
+          {measured.slice(0, 12).map((r, i) => (
+            <Row key={i} style={{ justifyContent: 'space-between' }}>
+              <Txt variant="small" color={colors.muted} style={{ flex: 1 }} numberOfLines={1}>
+                {whereText(t, w, r.b, r.n)}
+              </Txt>
+              <Txt variant="small">{`${r.from} → ${r.at60}`}</Txt>
+              <Txt variant="small" color={colors.success} style={{ width: 48, textAlign: 'right', fontWeight: '800' }}>
+                {`−${r.drop}`}
+              </Txt>
+            </Row>
+          ))}
+          {measured.length > 1 ? (
             <Txt variant="small" style={{ marginTop: space.xs }}>
-              {t('heart.recoveryTrend', { first: s.recovery.first, last: s.recovery.last })}
+              {t('heart.recoveryTrend', { first: measured[0].drop!, last: measured[measured.length - 1].drop! })}
             </Txt>
           ) : null}
         </View>
@@ -227,6 +240,26 @@ function Num({ label, value, color = colors.text }: { label: string; value: stri
       </Txt>
       <Txt variant="tiny" color={colors.muted}>
         {label}
+      </Txt>
+    </View>
+  );
+}
+
+/** The best or worst recovery: the drop, from what to what, and the set or round it came after. */
+function RecoveryNum({ label, rest, where }: { label: string; rest: HeartRest; where: string }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center' }}>
+      <Txt variant="h2" color={colors.success}>
+        {`−${rest.drop}`}
+      </Txt>
+      <Txt variant="tiny" color={colors.muted}>
+        {label}
+      </Txt>
+      <Txt variant="tiny" color={colors.faint} style={{ marginTop: 2 }}>
+        {`${rest.from} → ${rest.at60}`}
+      </Txt>
+      <Txt variant="tiny" color={colors.faint} style={{ textAlign: 'center' }} numberOfLines={2}>
+        {where}
       </Txt>
     </View>
   );
