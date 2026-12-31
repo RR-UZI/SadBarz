@@ -407,6 +407,8 @@ export const en: Record<StringKey, string> = {
   'auth.noAccount': "Don't have an account?",
   'auth.signupLink': 'Sign up',
   'auth.alreadyLink': 'Log in',
+  'legal.terms': 'Terms of Use',
+  'legal.privacy': 'Privacy Policy',
   'auth.terms': 'By creating an account you accept the SadBarz terms and privacy notice.',
   'auth.newPasswordTitle': 'Choose your new password',
   'auth.savePassword': 'Save password',

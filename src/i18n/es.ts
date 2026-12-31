@@ -406,6 +406,8 @@ export const es = {
   'auth.noAccount': '¿No tienes cuenta?',
   'auth.signupLink': 'Regístrate',
   'auth.alreadyLink': 'Inicia sesión',
+  'legal.terms': 'Términos de uso',
+  'legal.privacy': 'Aviso de privacidad',
   'auth.terms': 'Al crear tu cuenta aceptas los términos y el aviso de privacidad de SadBarz.',
   'auth.newPasswordTitle': 'Elige tu nueva contraseña',
   'auth.savePassword': 'Guardar contraseña',

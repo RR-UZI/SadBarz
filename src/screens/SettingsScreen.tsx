@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 
 import { Avatar } from '../components/Avatar';
+import { LegalLinks } from '../components/LegalLinks';
 import { Button, Card, Divider, Row, Screen, Section, Segmented, ToggleRow, Txt } from '../components/ui';
 import { useT } from '../i18n';
 import { confirm } from '../lib/confirm';
@@ -247,6 +248,7 @@ export function SettingsScreen() {
       </Section>
 
       <Divider />
+      <LegalLinks />
       <Row style={{ justifyContent: 'center' }}>
         <Txt variant="tiny" color={colors.faint}>
           {t('settings.about')}

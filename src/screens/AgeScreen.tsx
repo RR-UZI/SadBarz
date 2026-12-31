@@ -4,6 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { LegalLinks } from '../components/LegalLinks';
 import { LogoMark } from '../components/Logo';
 import { Button, Field, Row, Screen, Select, Txt } from '../components/ui';
 import { useT } from '../i18n';
@@ -180,6 +181,7 @@ export function GuardianConsentScreen() {
         <Txt variant="small" color={colors.faint}>
           {t('age.guardianRecord')}
         </Txt>
+        <LegalLinks align="left" />
         {error ? (
           <View accessibilityRole="alert">
             <Txt variant="small" color={colors.danger}>
