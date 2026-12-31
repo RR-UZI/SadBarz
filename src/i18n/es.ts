@@ -352,6 +352,10 @@ export const es = {
   'voice.done': 'Bloque terminado',
   'voice.seconds': '{n} segundos',
 
+  'lang.title': 'Elige tu idioma',
+  'lang.help': 'Las preguntas y toda la app van a estar en este idioma. Puedes cambiarlo después en Ajustes.',
+  'lang.continue': 'Continuar',
+
   'auth.tagline': 'Tu coach de calistenia. Rutinas, timers y progreso en un solo lugar.',
   'auth.createAccount': 'Crear cuenta',
   'auth.haveAccount': 'Ya tengo cuenta',

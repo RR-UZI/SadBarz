@@ -353,6 +353,10 @@ export const en: Record<StringKey, string> = {
   'voice.done': 'Block finished',
   'voice.seconds': '{n} seconds',
 
+  'lang.title': 'Choose your language',
+  'lang.help': 'The questions and the whole app will be in this language. You can change it later in Settings.',
+  'lang.continue': 'Continue',
+
   'auth.tagline': 'Your calisthenics coach. Routines, timers and progress in one place.',
   'auth.createAccount': 'Create account',
   'auth.haveAccount': 'I already have an account',

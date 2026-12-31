@@ -18,6 +18,7 @@ import { AuthScreen } from './src/screens/AuthScreen';
 import { HealthScreen } from './src/screens/HealthScreen';
 import { HistoryScreen, WorkoutDetailScreen } from './src/screens/HistoryScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { LanguageScreen } from './src/screens/LanguageScreen';
 import { ProfileScreen, RecordEditorScreen, RecordScreen } from './src/screens/ProfileScreen';
 import { ExerciseReviewScreen } from './src/screens/ExerciseReviewScreen';
 import { EditProfileScreen, OnboardingScreen } from './src/screens/OnboardingScreen';
@@ -130,7 +131,7 @@ function TopBars({ sessionLost, children }: { sessionLost: boolean; children: Re
 }
 
 function Root() {
-  const { ready } = useApp();
+  const { ready, languageFirst } = useApp();
   const auth = useAuth();
   const { stack, tab, setTab } = useNav();
   const signedIn = !!auth.user?.profile;
@@ -148,6 +149,8 @@ function Root() {
     );
   }
 
+  // First launch on this phone: the language comes before signing up and the questions.
+  if (!auth.user && !auth.recovering && languageFirst) return <LanguageScreen first={languageFirst} />;
   if (!auth.user || auth.recovering) return <AuthScreen />;
   if (!auth.user.profile) return <OnboardingScreen />;
 
