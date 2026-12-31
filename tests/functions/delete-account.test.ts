@@ -2,12 +2,14 @@
 // Google losing its access, and a failure stopping before the account is gone.
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { call, setupDeno } from '../fakes/deno';
+import { appleKey, readSecret } from '../fakes/apple';
+import { call, edge, setupDeno } from '../fakes/deno';
 import { fake } from '../fakes/supabase';
 
-const TABLES = ['workout_exports', 'workout_heart', 'health_days', 'health_links', 'coach_messages', 'coach_notes', 'plan_redemptions', 'coach_plans', 'user_data'];
+const TABLES = ['workout_exports', 'workout_heart', 'health_days', 'health_links', 'apple_links', 'coach_messages', 'coach_notes', 'plan_redemptions', 'coach_plans', 'user_data'];
 
 let google: string[] = [];
+let forms: URLSearchParams[] = [];
 
 beforeAll(async () => {
   setupDeno({});
@@ -17,8 +19,10 @@ beforeAll(async () => {
 beforeEach(() => {
   fake.reset();
   google = [];
-  vi.stubGlobal('fetch', async (input: string | URL) => {
+  forms = [];
+  vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit) => {
     google.push(String(input));
+    forms.push(new URLSearchParams(String(init?.body ?? '')));
     return new Response('{}', { status: 200 });
   });
   fake.users['athlete-jwt'] = { id: 'u1', app_metadata: { plan: 'pro' } };
@@ -100,5 +104,56 @@ describe('deleting', () => {
     expect(res).toEqual({ status: 500, json: { error: 'failed' } });
     expect(fake.deleted).toEqual([]);
     expect(fake.users['athlete-jwt']).toBeDefined();
+  });
+});
+
+describe('signed in with Apple', () => {
+  beforeEach(() => {
+    fake.tables.health_links = [];
+    fake.tables.apple_links = [
+      { user_id: 'u1', refresh_token: 'apple-1' },
+      { user_id: 'u2', refresh_token: 'apple-2' },
+    ];
+  });
+
+  it('tells Apple to remove SadBarz from their Apple ID, then deletes the token with the account', async () => {
+    const key = await appleKey();
+    Object.assign(edge.env, { APPLE_TEAM_ID: 'TEAM123456', APPLE_KEY_ID: 'KEY1234567', APPLE_PRIVATE_KEY: key.pem });
+    try {
+      expect(await call({ confirm: true })).toEqual({ status: 200, json: { ok: true } });
+      expect(google).toEqual(['https://appleid.apple.com/auth/revoke']);
+      expect(forms[0].get('token')).toBe('apple-1');
+      expect(forms[0].get('token_type_hint')).toBe('refresh_token');
+      expect(forms[0].get('client_id')).toBe('com.sadbarz.app');
+      expect((await readSecret(forms[0].get('client_secret')!, key.publicKey)).valid).toBe(true);
+      expect(fake.tables.apple_links.map((r) => r.user_id)).toEqual(['u2']);
+      expect(fake.deleted).toEqual(['u1']);
+    } finally {
+      delete edge.env.APPLE_TEAM_ID;
+      delete edge.env.APPLE_KEY_ID;
+      delete edge.env.APPLE_PRIVATE_KEY;
+    }
+  });
+
+  it('still deletes the account when the Apple key is not set up', async () => {
+    expect(await call({ confirm: true })).toEqual({ status: 200, json: { ok: true } });
+    expect(google).toEqual([]);
+    expect(fake.deleted).toEqual(['u1']);
+  });
+
+  it('still deletes the account when Apple is down', async () => {
+    const key = await appleKey();
+    Object.assign(edge.env, { APPLE_TEAM_ID: 'T', APPLE_KEY_ID: 'K', APPLE_PRIVATE_KEY: key.pem });
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('offline');
+    });
+    try {
+      expect(await call({ confirm: true })).toEqual({ status: 200, json: { ok: true } });
+      expect(fake.deleted).toEqual(['u1']);
+    } finally {
+      delete edge.env.APPLE_TEAM_ID;
+      delete edge.env.APPLE_KEY_ID;
+      delete edge.env.APPLE_PRIVATE_KEY;
+    }
   });
 });

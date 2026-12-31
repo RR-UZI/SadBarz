@@ -426,6 +426,7 @@ export const es = {
   'auth.error.notConfirmed': 'Confirma tu correo primero. Busca el enlace que te mandamos.',
   'auth.error.network': 'Sin conexión. Inténtalo de nuevo.',
   'auth.error.linkFailed': 'No se pudo iniciar sesión con ese enlace. Inténtalo de nuevo.',
+  'auth.error.canceled': 'Inicio de sesión cancelado.',
   'auth.error.unknown': 'Algo falló. Inténtalo de nuevo.',
 
   'settings.account': 'Cuenta',
@@ -439,6 +440,7 @@ export const es = {
   'deleteAccount.what3': 'Tus datos de salud y de pulso, y la conexión con Google Health (SadBarz deja de tener acceso).',
   'deleteAccount.what4': 'Tus respuestas del perfil y lo que el coach aprendió de ti.',
   'deleteAccount.subscription': 'Si pagas Pro desde el iPhone, eliminar tu cuenta no cancela la suscripción. Cancélala en Ajustes → tu nombre → Suscripciones.',
+  'deleteAccount.apple': 'Entraste con Apple: SadBarz también se quita de tu Apple ID. Puedes revisarlo en Ajustes → tu nombre → Iniciar sesión con Apple.',
   'deleteAccount.final': 'No se puede deshacer. Si después quieres volver, tendrás que crear una cuenta nueva.',
   'deleteAccount.admin': 'Las cuentas de administrador no se pueden eliminar desde la app.',
   'deleteAccount.button': 'Eliminar mi cuenta para siempre',

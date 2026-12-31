@@ -51,6 +51,11 @@ export function DeleteAccountScreen() {
         <Txt variant="small" color={colors.warn}>
           {t('deleteAccount.subscription')}
         </Txt>
+        {user?.apple ? (
+          <Txt variant="small" color={colors.muted}>
+            {t('deleteAccount.apple')}
+          </Txt>
+        ) : null}
         <Txt variant="small" color={colors.muted}>
           {t('deleteAccount.final')}
         </Txt>

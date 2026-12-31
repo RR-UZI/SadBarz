@@ -1,4 +1,5 @@
 // Welcome, log in, sign up and password reset. Shown until someone is signed in.
+import * as AppleAuthentication from 'expo-apple-authentication';
 import React, { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 
@@ -7,6 +8,7 @@ import { LogoMark, LogoWordmark } from '../components/Logo';
 import { Button, Card, Field, Row, Screen, Txt } from '../components/ui';
 import { useT, type StringKey } from '../i18n';
 import { MIN_PASSWORD, useAuth, type AuthError } from '../store/Auth';
+import { useTheme } from '../store/Theme';
 import { colors, radius, space } from '../theme';
 
 type Mode = 'welcome' | 'login' | 'signup' | 'forgot' | 'forgotSent' | 'checkEmail' | 'newPassword';
@@ -39,7 +41,7 @@ function Welcome({ go }: { go: Go }) {
     <Screen
       footer={
         <View style={{ gap: space.sm }}>
-          <GoogleButton />
+          <SocialButtons />
           <Button label={t('auth.createAccount')} size="lg" onPress={() => go('signup')} />
           <Button label={t('auth.haveAccount')} variant="secondary" size="lg" onPress={() => go('login')} />
         </View>
@@ -82,7 +84,7 @@ function Login({ email, setEmail, go }: EmailProps) {
     <Screen title=" " onBack={() => go('welcome')}>
       <Header title={t('auth.loginTitle')} />
       <View style={{ gap: space.md }}>
-        <GoogleButton withDivider />
+        <SocialButtons withDivider />
         <EmailField value={email} onChange={edit(setEmail)} />
         <PasswordField value={password} onChange={edit(setPassword)} label={t('auth.password')} onSubmit={submit} autoComplete="current-password" />
         <Pressable onPress={() => go('forgot')} hitSlop={8} style={{ alignSelf: 'flex-end' }} accessibilityRole="link">
@@ -125,7 +127,7 @@ function SignUp({ email, setEmail, go }: EmailProps) {
     <Screen title=" " onBack={() => go('welcome')}>
       <Header title={t('auth.signupTitle')} sub={t('auth.signupSub')} />
       <View style={{ gap: space.md }}>
-        <GoogleButton withDivider />
+        <SocialButtons withDivider />
         <Field
           label={t('auth.name')}
           value={name}
@@ -360,12 +362,64 @@ function SwitchLink({ textKey, linkKey, onPress }: { textKey: StringKey; linkKey
   );
 }
 
-function GoogleButton({ withDivider }: { withDivider?: boolean }) {
+// Apple first, then Google: each shows only where it works (Apple on an iPhone, Google on the web for now).
+function SocialButtons({ withDivider }: { withDivider?: boolean }) {
   const t = useT();
-  const { canUseGoogle, signInWithGoogle } = useAuth();
+  const { canUseGoogle, canUseApple } = useAuth();
+  if (!canUseGoogle && !canUseApple) return null;
+  return (
+    <View style={{ gap: space.md }}>
+      {canUseApple ? <AppleButton /> : null}
+      {canUseGoogle ? <GoogleButton /> : null}
+      {withDivider ? (
+        <Row style={{ alignItems: 'center' }} gap={space.md}>
+          <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+          <Txt variant="small" color={colors.faint}>
+            {t('auth.or')}
+          </Txt>
+          <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+        </Row>
+      ) : null}
+    </View>
+  );
+}
+
+// Apple's own button (Apple asks that it isn't redrawn), white at night and black by day, the size of the others.
+function AppleButton() {
+  const { signInWithApple } = useAuth();
+  const { name } = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AuthError | null>(null);
-  if (!canUseGoogle) return null;
+
+  const press = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await signInWithApple();
+    setBusy(false);
+    // Closing Apple's sheet isn't an error.
+    if (!res.ok && res.error !== 'canceled') setError(res.error);
+  };
+
+  return (
+    <View style={{ gap: space.md, opacity: busy ? 0.6 : 1 }} pointerEvents={busy ? 'none' : 'auto'}>
+      <AppleAuthentication.AppleAuthenticationButton
+        buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+        buttonStyle={name === 'night' ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+        cornerRadius={radius.md}
+        style={{ width: '100%', height: 58 }}
+        onPress={press}
+      />
+      <ErrorText error={error} />
+    </View>
+  );
+}
+
+function GoogleButton() {
+  const t = useT();
+  const { signInWithGoogle } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<AuthError | null>(null);
 
   const press = async () => {
     if (busy) return;
@@ -400,15 +454,6 @@ function GoogleButton({ withDivider }: { withDivider?: boolean }) {
         <Txt style={{ color: '#1F1F1F', fontWeight: '700', fontSize: 18 }}>{busy ? '…' : t('auth.google')}</Txt>
       </Pressable>
       <ErrorText error={error} />
-      {withDivider ? (
-        <Row style={{ alignItems: 'center' }} gap={space.md}>
-          <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-          <Txt variant="small" color={colors.faint}>
-            {t('auth.or')}
-          </Txt>
-          <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-        </Row>
-      ) : null}
     </View>
   );
 }
