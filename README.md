@@ -132,6 +132,12 @@ Setup, once:
 - In the chat the coach has a `remember` tool: what the athlete tells it that matters for the coming weeks is added at the end of the notes, and the next check-in puts it under the right heading.
 The coach reads the notes in every chat answer, and `coach-plan` reads them (`coachNotes`) for every plan; Uzi sees them in the plan review. The athlete sees them from "📝 Lo que tu coach sabe de ti" at the top of the chat and can delete them. This is a step toward a coach that runs on its own (see AGENTS.md).
 
+**Reminders to approve plans.** Uzi gets an email when a plan is waiting for his review: one as soon as the coach finishes it (a new plan, a change asked for in the chat, or a plan rewritten after his note), then one at 9 AM Mexico City time every day while any plan still waits. Each email lists every plan waiting, who asked and for how long, with a button to sadbarz.com (Inicio → Planes por revisar). The Edge Function `plan-reminders` (`supabase/functions/plan-reminders/index.ts`) sends them with [Resend](https://resend.com) to every admin account's email; the database calls it every 15 minutes, and it remembers what it sent (`notified_at` and `reminded_at` on `coach_plans`), so it never sends the same email twice. Setup, once:
+1. Make a free account at resend.com **with Uzi's email**, and create an API key (API Keys → Create). Until a domain is verified there, Resend only delivers to the account's own email, which is all this needs. To send from `@sadbarz.com`, verify the domain in Resend (Domains) and set the secret `PLAN_REMINDERS_FROM`, e.g. `SadBarz <coach@sadbarz.com>`.
+2. **Edge Functions → Secrets**: `RESEND_API_KEY`. Optional: `PLAN_REMINDERS_TO` (comma separated) to send somewhere other than the admin accounts' emails.
+3. **Edge Functions → Deploy a new function → Via Editor**, name it `plan-reminders`, paste the file, deploy, and turn **"Verify JWT" off** for it (the database calls it without a session; it only ever writes to the admins).
+4. Run `supabase/migrations/20261229000000_plan_reminders.sql` in the SQL Editor: the two columns, the admins' emails for the function, and the 15-minute schedule (pg_cron and pg_net). To stop the reminders: `select cron.unschedule('plan-reminders');`.
+
 Check it locally with `deno check supabase/functions/coach-plan/index.ts` (the app's `tsc` skips that folder).
 
 ## Training without internet
@@ -159,6 +165,7 @@ online events on the web), `src/lib/offlineBar.ts`, `src/components/OfflineBar.t
 | `supabase/migrations/` | SQL for the Supabase tables |
 | `supabase/functions/coach-plan/` | The AI coach: writes a plan with Claude and saves it for Uzi's review |
 | `supabase/functions/coach-chat/` | The Coach tab's chat: answers the athlete with Claude, training topics only |
+| `supabase/functions/plan-reminders/` | Emails Uzi when plans wait for his review, then a daily reminder |
 | `src/lib/coach.ts`, `src/components/CoachCard.tsx` | Asking for a plan and its status on Home |
 | `src/screens/CoachReviewScreen.tsx` | Uzi's review: plans waiting, approve, edit, send back with a note |
 | `src/screens/MyPlanScreen.tsx` | Mi plan: the athlete's approved plan, today's routine, the week |
