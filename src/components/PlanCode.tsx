@@ -55,9 +55,10 @@ export function PlanCodeCard({ code, body, style }: { code: string; body: string
   );
 }
 
-const ERRORS: Record<RedeemError, 'code.notFound' | 'code.limit' | 'code.auth' | 'code.offline' | 'code.failed'> = {
+const ERRORS: Record<RedeemError, 'code.notFound' | 'code.limit' | 'code.tooMany' | 'code.auth' | 'code.offline' | 'code.failed'> = {
   not_found: 'code.notFound',
   limit: 'code.limit',
+  too_many: 'code.tooMany',
   auth: 'code.auth',
   offline: 'code.offline',
   failed: 'code.failed',
@@ -79,7 +80,12 @@ export function RedeemCard() {
     setBusy(false);
     if (!res.ok) {
       const next = res.next ? longDate(res.next, settings.language) : '';
-      setResult({ ok: false, text: t(ERRORS[res.error], { date: next }) });
+      let text = t(ERRORS[res.error], { date: next, n: res.minutes ?? 60 });
+      // After a wrong code, say how many tries are left before the wait (5 wrong codes an hour).
+      if (res.error === 'not_found' && res.left !== undefined && res.left < 3) {
+        text += ' ' + (res.left === 0 ? t('code.lastTry') : t(res.left === 1 ? 'code.leftOne' : 'code.left', { n: res.left }));
+      }
+      setResult({ ok: false, text });
       return;
     }
     const { plan } = res;
