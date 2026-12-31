@@ -2,6 +2,7 @@
 // Each user has a copy on the device (browser storage on web, app storage on the
 // phone) and, with an account, a copy in the cloud that every device merges with.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocales } from 'expo-localization';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
@@ -10,11 +11,12 @@ import { localCoachExercise, useTranslationsVersion } from '../lib/planText';
 import type { PickedAvatar } from '../lib/avatar';
 import { avatarWaiting, flushAvatar, fullAvatarUrl, onAvatarUploaded, queueAvatarUpload, removeAvatarFiles } from '../lib/avatarStore';
 import { useExercisePool } from '../lib/exercisePool';
+import { firstLanguage } from '../lib/language';
 import { watchOnline } from '../lib/online';
 import { setVolume } from '../lib/sound';
 import { mergeSynced, pullRemote, pushRemote, syncEnabled, syncedKey, type Synced } from '../lib/sync';
 import { retryExports } from '../lib/workoutHeart';
-import type { Exercise, PersonalRecord, Routine, Settings, Workout } from '../types';
+import type { Exercise, Language, PersonalRecord, Routine, Settings, Workout } from '../types';
 import { useAuth } from './Auth';
 
 // Before accounts all data lived under this key; the first user to sign in on the device takes it over.
@@ -82,6 +84,10 @@ interface AppContextValue extends Data {
   saveRecord: (r: PersonalRecord) => void;
   deleteRecord: (id: string) => void;
   reloadExamples: () => void;
+  /** First launch on this device: the language to offer first (the language screen shows); null once chosen. */
+  languageFirst: Language | null;
+  /** Keeps the language picked on the language screen (settings.language) for this device. */
+  confirmLanguage: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -137,6 +143,15 @@ function fromSynced(s: Synced): Data {
   return { ...s, exercises: [...SEED_EXERCISES, ...s.exercises] };
 }
 
+// The language this phone should start on (lib/language).
+function phoneLanguage(): Language {
+  try {
+    return firstLanguage(getLocales());
+  } catch {
+    return 'en';
+  }
+}
+
 // This device's copy for a user. The first user to sign in here inherits the data saved before accounts.
 async function readLocal(userId: string): Promise<Data> {
   try {
@@ -165,6 +180,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [online, setOnline] = useState(true);
   const [data, setData] = useState<Data>(initialData);
   const [ready, setReady] = useState(false);
+  const [languageFirst, setLanguageFirst] = useState<Language | null>(null);
   const [sync, setSync] = useState<{ status: SyncStatus; at: number | null }>({ status: syncEnabled ? 'syncing' : 'off', at: null });
   // The user whose data is in `data`; null while it loads or when signed out.
   const owner = useRef<string | null>(null);
@@ -216,13 +232,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       if (!userId) {
         let settings = DEFAULT_SETTINGS;
+        let first: Language | null = null;
         try {
           const device = await AsyncStorage.getItem(DEVICE_SETTINGS_KEY);
           if (device) settings = { ...DEFAULT_SETTINGS, ...JSON.parse(device) };
+          // Nobody has used the app on this phone yet: ask for the language first, starting on the phone's.
+          else if (!(await AsyncStorage.getItem(LEGACY_KEY))) {
+            first = phoneLanguage();
+            settings = { ...DEFAULT_SETTINGS, language: first };
+          }
         } catch {
           // storage blocked: defaults
         }
         if (cancelled) return;
+        setLanguageFirst(first);
         setData(initialData(settings));
         setReady(true);
         return;
@@ -368,6 +391,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setData((d) => ({ ...d, settings: { ...d.settings, ...patch }, settingsAt: Date.now() }));
   }, []);
 
+  // Saved for the device (signed out nothing else saves), so sign up and the questions that follow use it.
+  const confirmLanguage = useCallback(() => {
+    AsyncStorage.setItem(DEVICE_SETTINGS_KEY, JSON.stringify(dataRef.current.settings)).catch(() => {});
+    setLanguageFirst(null);
+  }, []);
+
   // The full photo's address only once it's uploaded: asking for it before would fail, and an image that
   // failed to load doesn't try again by itself.
   const [uploadedAt, setUploadedAt] = useState(0);
@@ -418,8 +447,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AppContextValue>(
-    () => ({ ...data, exercises, routines, ready, sync, online, avatarFull, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples }),
-    [data, exercises, routines, ready, sync, online, avatarFull, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples],
+    () => ({ ...data, exercises, routines, ready, sync, online, avatarFull, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples, languageFirst, confirmLanguage }),
+    [data, exercises, routines, ready, sync, online, avatarFull, syncNow, exerciseById, saveRoutine, deleteRoutine, saveWorkout, deleteWorkout, addExercise, updateExercise, updateSettings, setAvatar, saveRecord, deleteRecord, reloadExamples, languageFirst, confirmLanguage],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

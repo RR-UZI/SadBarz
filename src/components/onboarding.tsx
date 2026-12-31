@@ -23,6 +23,7 @@ export function Option({ label, sub, active, onPress }: { label: string; sub?: s
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: active }}
+      aria-checked={active}
       style={({ pressed }) => [styles.option, active && { borderColor: colors.accent, backgroundColor: colors.surface2 }, pressed && { opacity: 0.8 }]}
     >
       <View style={[styles.radio, active && { borderColor: colors.accent }]}>{active ? <View style={styles.radioDot} /> : null}</View>

@@ -83,9 +83,18 @@ function watchErrors(page: Page) {
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 
-test('a new athlete signs up and finishes the questions', async ({ page }) => {
+test('a new athlete picks Spanish on a US phone, signs up and finishes the questions in Spanish', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
+  // US phone (the tests run as en-US): English is on top and picked.
+  await expect(page.getByText('Choose your language', { exact: true })).toBeVisible();
+  const options = page.getByRole('radio');
+  await expect(options.first()).toContainText('English');
+  await expect(options.first()).toBeChecked();
+  await page.getByText('Español', { exact: true }).click();
+  await expect(page.getByText('Elige tu idioma', { exact: true })).toBeVisible();
+  await page.getByText('Continuar', { exact: true }).click();
+
   await page.getByText('Crear cuenta', { exact: true }).first().click();
   await page.getByPlaceholder('Cómo te llamamos').fill('Alex');
   await page.getByPlaceholder('tu@correo.com').fill('alex@example.com');
@@ -108,6 +117,26 @@ test('a new athlete signs up and finishes the questions', async ({ page }) => {
 
   await expect(tab(page, 'Inicio')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test.describe('on a Mexican phone', () => {
+  test.use({ locale: 'es-MX' });
+
+  test('Spanish is offered first, and the choice is kept', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/');
+    await expect(page.getByText('Elige tu idioma', { exact: true })).toBeVisible();
+    const options = page.getByRole('radio');
+    await expect(options.first()).toContainText('Español');
+    await expect(options.first()).toBeChecked();
+    await page.getByText('Continuar', { exact: true }).click();
+    await expect(page.getByText('Crear cuenta', { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText('Crear cuenta', { exact: true })).toBeVisible();
+    await expect(page.getByText('Elige tu idioma', { exact: true })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 });
 
 test('Pro: every tab opens, with the full history and Health', async ({ page }) => {
