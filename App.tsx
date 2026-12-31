@@ -13,6 +13,7 @@ import { OfflineBar, useOfflineBar } from './src/components/OfflineBar';
 import { ProHost } from './src/components/ProHost';
 import { useT } from './src/i18n';
 import { NavProvider, useNav, type Route, type TabName } from './src/navigation';
+import { AgeBlockedScreen, AgeScreen, GuardianConsentScreen } from './src/screens/AgeScreen';
 import { AdminUsersScreen } from './src/screens/AdminUsersScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { HealthScreen } from './src/screens/HealthScreen';
@@ -33,6 +34,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { QuickTimerScreen, StopwatchScreen, TimersScreen } from './src/screens/TimersScreen';
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
 import { AppProvider, useApp } from './src/store/AppStore';
+import { AgeCheckProvider, useAgeCheck } from './src/store/AgeCheck';
 import { AuthProvider, useAuth } from './src/store/Auth';
 import { ThemeProvider, useTheme } from './src/store/Theme';
 import { googleReturn } from './src/lib/health';
@@ -43,15 +45,17 @@ export default function App() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
-          <AppProvider>
-            <NavForUser>
-              <Themed>
-                <Root />
-                <ConfirmHost />
-                <ProHost />
-              </Themed>
-            </NavForUser>
-          </AppProvider>
+          <AgeCheckProvider>
+            <AppProvider>
+              <NavForUser>
+                <Themed>
+                  <Root />
+                  <ConfirmHost />
+                  <ProHost />
+                </Themed>
+              </NavForUser>
+            </AppProvider>
+          </AgeCheckProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
@@ -133,6 +137,7 @@ function TopBars({ sessionLost, children }: { sessionLost: boolean; children: Re
 function Root() {
   const { ready, languageFirst } = useApp();
   const auth = useAuth();
+  const age = useAgeCheck();
   const { stack, tab, setTab } = useNav();
   const signedIn = !!auth.user?.profile;
   // Back from Google Health: the Health tab finishes connecting.
@@ -140,7 +145,7 @@ function Root() {
     if (signedIn && googleReturn()) setTab('health');
   }, [signedIn, setTab]);
 
-  if (!ready || !auth.ready) {
+  if (!ready || !auth.ready || !age.ready) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 24 }}>
         <LogoMark size={96} />
@@ -151,6 +156,10 @@ function Root() {
 
   // First launch on this phone: the language comes before signing up and the questions.
   if (!auth.user && !auth.recovering && languageFirst) return <LanguageScreen first={languageFirst} />;
+  // Then the age, for everyone: under 13 stops here, 13 to 17 need a parent or guardian to accept.
+  if (age.step === 'ask') return <AgeScreen />;
+  if (age.step === 'blocked') return <AgeBlockedScreen />;
+  if (age.step === 'guardian') return <GuardianConsentScreen />;
   if (!auth.user || auth.recovering) return <AuthScreen />;
   if (!auth.user.profile) return <OnboardingScreen />;
 
