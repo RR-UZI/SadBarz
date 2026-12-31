@@ -9,6 +9,7 @@ export interface FakeUser {
   app_metadata?: Record<string, unknown>;
   email?: string;
   user_metadata?: Record<string, unknown>;
+  identities?: { provider: string; id?: string; identity_data?: Record<string, unknown> }[];
 }
 
 export const fake = {

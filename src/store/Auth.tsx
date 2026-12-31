@@ -1,10 +1,13 @@
 // Who is signed in. Uses Supabase when it is configured; otherwise a preview
 // mode keeps the account on this device so the screens can be tried end to end.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { asAgeCheck, type AgeCheck } from '../lib/ageCheck';
+import { appleNameData, usesApple } from '../lib/appleAuth';
 import { deleteOnServer, forgetOnDevice, type DeleteResult } from '../lib/account';
 import type { Plan } from '../lib/plan';
 import { asProfile } from '../lib/profile';
@@ -24,6 +27,8 @@ export interface Account {
   /** Birth month and year, and the guardian's consent for 13 to 17 (lib/ageCheck). Null until it's copied
    * from the phone after signing in. */
   ageCheck: AgeCheck | null;
+  /** Signed in with Apple (the account was made with it, or has it linked). */
+  apple: boolean;
 }
 
 // Each maps to an 'auth.error.*' string.
@@ -36,6 +41,7 @@ export type AuthError =
   | 'notConfirmed'
   | 'network'
   | 'linkFailed'
+  | 'canceled'
   | 'unknown';
 
 export type AuthResult<T = void> = { ok: true; value: T } | { ok: false; error: AuthError };
@@ -64,6 +70,10 @@ interface AuthValue {
   canUseGoogle: boolean;
   /** Leaves the page for Google and comes back signed in. */
   signInWithGoogle: () => Promise<AuthResult>;
+  /** Sign in with Apple is available (an iPhone, with Supabase configured). */
+  canUseApple: boolean;
+  /** Apple's sheet on the phone, then signed in. 'canceled' when the person closed the sheet. */
+  signInWithApple: () => Promise<AuthResult>;
   resetPassword: (email: string) => Promise<AuthResult>;
   setNewPassword: (password: string) => Promise<AuthResult>;
   /** Saves the onboarding answers to the account. */
@@ -132,6 +142,7 @@ function fromSupabaseUser(u: { id: string; email?: string; user_metadata?: Recor
     plan: u.app_metadata?.plan === 'pro' ? 'pro' : 'free',
     admin: u.app_metadata?.admin === true,
     ageCheck: asAgeCheck(meta.age_check),
+    apple: usesApple(u.app_metadata),
   };
 }
 
@@ -156,7 +167,7 @@ function mapError(e: { code?: string; message?: string; status?: number } | null
 
 // The preview keeps accounts only on this device, for trying the app, so every preview account gets the switch.
 function previewUser(email: string, acc: PreviewAccounts[string]): Account {
-  return { id: acc.id, email, name: acc.name, profile: asProfile(acc.profile), plan: acc.plan === 'pro' ? 'pro' : 'free', admin: true, ageCheck: asAgeCheck(acc.ageCheck) };
+  return { id: acc.id, email, name: acc.name, profile: asProfile(acc.profile), plan: acc.plan === 'pro' ? 'pro' : 'free', admin: true, ageCheck: asAgeCheck(acc.ageCheck), apple: false };
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -353,7 +364,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     accounts[email] = { id, name, hash: hashPassword(email, password) };
     await AsyncStorage.setItem(PREVIEW_ACCOUNTS, JSON.stringify(accounts));
     await AsyncStorage.setItem(PREVIEW_SESSION, email);
-    setUser({ id, email, name, profile: null, plan: 'free', admin: true, ageCheck: null });
+    setUser({ id, email, name, profile: null, plan: 'free', admin: true, ageCheck: null, apple: false });
     return { ok: true, value: false };
   }, []);
 
@@ -364,6 +375,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectUrl() } });
       if (error) return { ok: false, error: mapError(error) };
+      return { ok: true, value: undefined };
+    } catch {
+      return { ok: false, error: 'network' };
+    }
+  }, []);
+
+  // Apple's sheet only exists on an iPhone (iOS 13 and later); the module answers false everywhere else.
+  const [canUseApple, setCanUseApple] = useState(false);
+  useEffect(() => {
+    if (!supabase || Platform.OS !== 'ios') return;
+    AppleAuthentication.isAvailableAsync()
+      .then(setCanUseApple)
+      .catch(() => setCanUseApple(false));
+  }, []);
+
+  const signInWithApple = useCallback(async (): Promise<AuthResult> => {
+    const client = supabase;
+    if (!client || Platform.OS !== 'ios') return { ok: false, error: 'unknown' };
+    let credential: AppleAuthentication.AppleAuthenticationCredential;
+    // A one-time value: Apple gets its SHA-256 and puts that in the token, Supabase gets the value itself and
+    // checks they match, so a token taken from somewhere else can't be replayed.
+    const nonce = Crypto.randomUUID();
+    try {
+      const hashed = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nonce);
+      credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+        nonce: hashed,
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return { ok: false, error: 'canceled' };
+      return { ok: false, error: 'unknown' };
+    }
+    if (!credential.identityToken) return { ok: false, error: 'unknown' };
+    try {
+      const { data, error } = await client.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken, nonce });
+      if (error || !data.user) return { ok: false, error: error && isNetworkError(error) ? 'network' : 'unknown' };
+      let signedIn = data.user;
+      // Apple shares the name only the first time: keep it on the account then (never over a name already there).
+      const named = appleNameData(credential.fullName);
+      const meta = signedIn.user_metadata ?? {};
+      if (named && !(typeof meta.name === 'string' && meta.name.trim())) {
+        try {
+          const { data: updated } = await client.auth.updateUser({ data: named });
+          if (updated.user) signedIn = updated.user;
+        } catch {
+          // Signed in anyway; the name falls back to the email until they change it.
+        }
+      }
+      setUser(fromSupabaseUser(signedIn));
+      // So that deleting the account can take SadBarz out of their Apple account too (Apple asks for it), the
+      // server trades this one-time code for a token it keeps. Best effort: the code is only good for 5 minutes.
+      if (credential.authorizationCode) {
+        client.functions.invoke('apple-link', { body: { code: credential.authorizationCode } }).catch(() => {});
+      }
       return { ok: true, value: undefined };
     } catch {
       return { ok: false, error: 'network' };
@@ -523,8 +588,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [signOut]);
 
   const value = useMemo<AuthValue>(
-    () => ({ ready, user: shown, mode, recovering, sessionLost, signInAgain, linkError, clearLinkError: () => setLinkError(null), signIn, signUp, canUseGoogle, signInWithGoogle, resetPassword, setNewPassword, saveProfile, saveAgeCheck, markProInterest, setPlanView, signOut, deleteAccount }),
-    [ready, shown, mode, recovering, sessionLost, signInAgain, linkError, signIn, signUp, canUseGoogle, signInWithGoogle, resetPassword, setNewPassword, saveProfile, saveAgeCheck, markProInterest, setPlanView, signOut, deleteAccount],
+    () => ({ ready, user: shown, mode, recovering, sessionLost, signInAgain, linkError, clearLinkError: () => setLinkError(null), signIn, signUp, canUseGoogle, signInWithGoogle, canUseApple, signInWithApple, resetPassword, setNewPassword, saveProfile, saveAgeCheck, markProInterest, setPlanView, signOut, deleteAccount }),
+    [ready, shown, mode, recovering, sessionLost, signInAgain, linkError, signIn, signUp, canUseGoogle, signInWithGoogle, canUseApple, signInWithApple, resetPassword, setNewPassword, saveProfile, saveAgeCheck, markProInterest, setPlanView, signOut, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

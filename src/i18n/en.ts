@@ -424,6 +424,7 @@ export const en: Record<StringKey, string> = {
   'auth.error.notConfirmed': 'Confirm your email first. Look for the link we sent you.',
   'auth.error.network': 'No connection. Try again.',
   'auth.error.linkFailed': "Couldn't sign in with that link. Try again.",
+  'auth.error.canceled': 'Sign in canceled.',
   'auth.error.unknown': 'Something went wrong. Try again.',
 
   'settings.account': 'Account',
@@ -437,6 +438,7 @@ export const en: Record<StringKey, string> = {
   'deleteAccount.what3': 'Your health and heart rate data, and the Google Health connection (SadBarz loses access).',
   'deleteAccount.what4': 'Your profile answers and what the coach learned about you.',
   'deleteAccount.subscription': "If you pay for Pro on your iPhone, deleting your account doesn't cancel the subscription. Cancel it in Settings → your name → Subscriptions.",
+  'deleteAccount.apple': 'You signed in with Apple: SadBarz is also removed from your Apple ID. You can check it in Settings → your name → Sign in with Apple.',
   'deleteAccount.final': "This can't be undone. If you want to come back later, you'll need a new account.",
   'deleteAccount.admin': "Admin accounts can't be deleted from the app.",
   'deleteAccount.button': 'Delete my account forever',
