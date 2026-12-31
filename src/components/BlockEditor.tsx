@@ -294,7 +294,7 @@ function ItemEditor({
         {handle}
         <View style={{ flex: 1 }}>
           {prefix ? (
-            <Txt variant="tiny" color={colors.accent}>
+            <Txt variant="tiny" color={colors.accentInk}>
               {prefix}
             </Txt>
           ) : null}

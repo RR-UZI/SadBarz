@@ -42,7 +42,7 @@ export function ProHost() {
           }}
         >
           <View style={{ alignSelf: 'flex-start' }}>
-            <Badge label="SADBARZ PRO" color={colors.accent} textColor={colors.accentText} />
+            <Badge label="SADBARZ PRO" color={colors.accentInk} textColor={colors.accentText} />
           </View>
           <View style={{ gap: space.sm }}>
             <Txt variant="title">{reason === 'routineLimit' ? t('pro.limitTitle', { n: FREE_ROUTINE_LIMIT }) : t('pro.title')}</Txt>
@@ -51,7 +51,7 @@ export function ProHost() {
           <View style={{ gap: space.sm }}>
             {perks.map((p) => (
               <Txt key={p} style={{ fontWeight: '700' }}>
-                <Txt color={colors.accent} style={{ fontWeight: '900' }}>
+                <Txt color={colors.accentInk} style={{ fontWeight: '900' }}>
                   {'✓  '}
                 </Txt>
                 {p}

@@ -173,12 +173,12 @@ function CoachChat({ userId, name, admin }: { userId: string; name: string; admi
           <Txt variant="small" color={colors.muted} style={{ flex: 1 }}>
             {t('coachNotes.link')}
           </Txt>
-          <Txt variant="small" color={colors.accent} style={{ fontWeight: '700' }}>
+          <Txt variant="small" color={colors.accentInk} style={{ fontWeight: '700' }}>
             {t('coachNotes.open')}
           </Txt>
         </Pressable>
         <Bubble role="assistant" text={t('coachChat.hello', { name: name.split(' ')[0] })} />
-        {messages === null ? <ActivityIndicator color={colors.accent} style={{ marginTop: space.lg }} /> : null}
+        {messages === null ? <ActivityIndicator color={colors.accentInk} style={{ marginTop: space.lg }} /> : null}
         {list.map((m) => (
           <View key={m.id} style={{ gap: space.sm }}>
             <Bubble role={m.role} text={m.content} />
@@ -243,7 +243,7 @@ function ProposalCard({ message, sending, error, onSend }: { message: ChatMessag
   const p = message.proposal!;
   return (
     <Card style={{ alignSelf: 'flex-start', maxWidth: '85%', borderColor: colors.accent, gap: space.sm }}>
-      <Txt variant="label" color={colors.accent}>
+      <Txt variant="label" color={colors.accentInk}>
         {t('coachChat.proposalTitle')}
       </Txt>
       <Txt style={{ fontWeight: '700' }}>{p.summary}</Txt>
@@ -254,7 +254,7 @@ function ProposalCard({ message, sending, error, onSend }: { message: ChatMessag
           </Txt>
           {p.details.map((d, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: space.xs }}>
-              <Txt variant="small" color={colors.accent}>
+              <Txt variant="small" color={colors.accentInk}>
                 •
               </Txt>
               <Txt variant="small" style={{ flex: 1 }}>
@@ -270,7 +270,7 @@ function ProposalCard({ message, sending, error, onSend }: { message: ChatMessag
             ✓ {t('coachChat.proposalSent')}
           </Txt>
           <Pressable onPress={() => nav.push({ name: 'myPlan' })} hitSlop={6} accessibilityRole="button">
-            <Txt variant="small" color={colors.accent} style={{ fontWeight: '700' }}>
+            <Txt variant="small" color={colors.accentInk} style={{ fontWeight: '700' }}>
               {t('coachChat.proposalMyPlan')}
             </Txt>
           </Pressable>
@@ -325,7 +325,7 @@ export function CoachNotesScreen() {
   return (
     <Screen title={t('coachNotes.title')} onBack={nav.pop}>
       <Txt color={colors.muted}>{t('coachNotes.intro')}</Txt>
-      {notes === undefined ? <ActivityIndicator color={colors.accent} style={{ marginTop: space.lg }} /> : null}
+      {notes === undefined ? <ActivityIndicator color={colors.accentInk} style={{ marginTop: space.lg }} /> : null}
       {notes === null ? (
         <Card style={{ marginTop: space.md }}>
           <Txt color={colors.muted}>{t('coachNotes.empty')}</Txt>
@@ -336,7 +336,7 @@ export function CoachNotesScreen() {
           <Card style={{ marginTop: space.md, gap: space.sm }}>
             {notes.notes.split('\n').map((line, i) =>
               /^[^-•].*:$/.test(line.trim()) ? (
-                <Txt key={i} variant="label" color={colors.accent} style={{ marginTop: i ? space.sm : 0 }}>
+                <Txt key={i} variant="label" color={colors.accentInk} style={{ marginTop: i ? space.sm : 0 }}>
                   {line.trim().slice(0, -1)}
                 </Txt>
               ) : line.trim() ? (

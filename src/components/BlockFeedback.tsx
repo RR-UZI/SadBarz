@@ -5,16 +5,16 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 
 import { useT } from '../i18n';
-import { colors, space } from '../theme';
+import { colors, space, themed } from '../theme';
 import type { BlockFeel, BlockLog } from '../types';
 import { Badge, Button, Card, Chip, Field, Row, Txt } from './ui';
 
-export const FEELS: { id: BlockFeel; color: string }[] = [
+export const FEELS: { id: BlockFeel; color: string }[] = themed(() => [
   { id: 'easy', color: colors.success },
-  { id: 'good', color: colors.accent },
+  { id: 'good', color: colors.accentInk },
   { id: 'hard', color: colors.warn },
   { id: 'max', color: colors.danger },
-];
+]);
 
 export function BlockFeedback({ log, onChange }: { log: BlockLog; onChange: (patch: Partial<Pick<BlockLog, 'feel' | 'paused' | 'note'>>) => void }) {
   const t = useT();

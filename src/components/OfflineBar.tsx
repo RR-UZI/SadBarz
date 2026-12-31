@@ -33,7 +33,7 @@ export function useOfflineBar(): BarPhase {
 export function OfflineBar({ phase, top }: { phase: BarPhase; top: number }) {
   const t = useT();
   if (phase === 'hidden') return null;
-  const tone = phase === 'done' ? colors.success : phase === 'uploading' ? colors.accent : colors.muted;
+  const tone = phase === 'done' ? colors.success : phase === 'uploading' ? colors.accentInk : colors.muted;
   return (
     <View
       accessibilityRole="summary"
@@ -53,7 +53,7 @@ export function OfflineBar({ phase, top }: { phase: BarPhase; top: number }) {
     >
       <View style={{ width: DOT, height: DOT, alignItems: 'center', justifyContent: 'center' }}>
         {phase === 'uploading' ? (
-          <ActivityIndicator size="small" color={colors.accent} />
+          <ActivityIndicator size="small" color={colors.accentInk} />
         ) : phase === 'done' ? (
           <View style={{ width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: colors.bg, fontSize: 12, fontWeight: '900', lineHeight: 14 }}>✓</Text>

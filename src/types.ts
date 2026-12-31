@@ -32,6 +32,25 @@ export interface BlockItem {
   note?: string; // DS, unbroken, explosivas, "resto del minuto: correr"...
   /** Alternating blocks: items with the same turn are done together in one round. */
   turn?: number;
+  /** Coach plans: how much this item goes up each week the athlete completes it (lib/progression applies it). */
+  weekly?: WeeklyStep;
+  /** Coach plans: how this week's numbers differ from last week's (set by lib/progression, only for showing). */
+  change?: WeekChange;
+}
+
+export interface WeeklyStep {
+  kg?: number;
+  reps?: number;
+  seconds?: number;
+}
+
+/** +2.5 kg, +1 rep...; held = it has a step but stays the same this week (last week wasn't completed). */
+export interface WeekChange {
+  kg?: number;
+  reps?: number;
+  seconds?: number;
+  rounds?: number;
+  held?: boolean;
 }
 
 // A row of the "sets" format: N sets of the same items, then rest.
@@ -64,6 +83,10 @@ export interface Block {
   capSec?: number; // amrap, fortime: time cap
   restAfterSec?: number; // the routine's suggested break after this block
   note?: string;
+  /** Coach plans: rounds added each week the athlete completes it (emom, tabata, circuit, fortime). */
+  weeklyRounds?: number;
+  /** Coach plans: this week's change in rounds (set by lib/progression, only for showing). */
+  change?: WeekChange;
 }
 
 export interface Routine {

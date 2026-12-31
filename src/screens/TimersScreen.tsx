@@ -11,7 +11,7 @@ import { useClock } from '../lib/useClock';
 import { clock, shortDuration } from '../lib/util';
 import { useNav } from '../navigation';
 import { useApp } from '../store/AppStore';
-import { colors, space } from '../theme';
+import { colors, space, fonts } from '../theme';
 import type { Block } from '../types';
 import { useKeepAwake } from './WorkoutScreen';
 
@@ -191,9 +191,9 @@ export function StopwatchScreen() {
   return (
     <Screen title={t('timers.stopwatch')} onBack={nav.pop}>
       <View style={{ alignItems: 'center', paddingVertical: space.xl }}>
-        <Txt style={{ fontSize: 88, fontWeight: '900', color: colors.accent, fontVariant: ['tabular-nums'], lineHeight: 100 }}>
+        <Txt style={{ fontSize: 88, fontFamily: fonts.display, color: colors.accentInk, fontVariant: ['tabular-nums'], lineHeight: 100 }}>
           {clock(Math.floor(sec))}
-          <Txt style={{ fontSize: 40, fontWeight: '800' }} color={colors.muted}>
+          <Txt style={{ fontSize: 40, fontFamily: fonts.display }} color={colors.muted}>
             .{tenths}
           </Txt>
         </Txt>

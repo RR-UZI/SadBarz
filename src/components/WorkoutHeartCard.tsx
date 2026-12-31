@@ -8,11 +8,11 @@ import { spans } from '../lib/timeline';
 import { clock } from '../lib/util';
 import { exportToGoogle, fetchHeart, heartColumns, savedHeart, type WorkoutHeart, zoneOf } from '../lib/workoutHeart';
 import { useAuth } from '../store/Auth';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themed } from '../theme';
 import type { Workout } from '../types';
 import { Button, Card, Row, Txt } from './ui';
 
-const ZONE_COLORS = [colors.border, '#5C7A99', colors.rest, colors.success, colors.warn, colors.danger];
+const ZONE_COLORS = themed(() => [colors.border, '#5C7A99', colors.rest, colors.success, colors.warn, colors.danger]);
 const COLUMNS = 60;
 const H = 110;
 

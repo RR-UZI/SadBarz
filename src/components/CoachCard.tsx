@@ -9,11 +9,12 @@ import { useT } from '../i18n';
 import { askForPlan, checkPlans, coachStatus, isWaiting, myPlan, planError, PLAN_WEEKS, type AskError, type CoachPlanStatus, type PlanCheckIn, type PlanWeeks } from '../lib/coach';
 import { useApp } from '../store/AppStore';
 import { useAuth } from '../store/Auth';
-import { colors, space } from '../theme';
+import { colors, fonts, radius, space } from '../theme';
+import { useNav } from '../navigation';
 import { detailsDone } from '../lib/questionnaire';
 import { GoalDetailsStep } from '../screens/GoalDetailsStep';
 import type { Goal, GoalDetails, Profile } from '../types';
-import { Button, Card, Chip, Field, Segmented, Txt } from './ui';
+import { Badge, Button, Card, Chip, Field, Row, Segmented, Txt } from './ui';
 
 const GOALS: Goal[] = ['compete', 'strength', 'endurance', 'skills', 'statics', 'fitness'];
 
@@ -25,8 +26,10 @@ const ERRORS: Record<AskError, 'coach.limit' | 'coach.needProfile' | 'coach.need
   failed: 'coach.failed',
 };
 
-export function CoachCard() {
+/** `hero`: the big card at the top of Inicio (design M) for a Pro athlete with no plan yet. */
+export function CoachCard({ hero }: { hero?: boolean } = {}) {
   const t = useT();
+  const nav = useNav();
   const { exercises, settings } = useApp();
   const [status, setStatus] = useState<CoachPlanStatus | null | undefined>(undefined); // undefined = loading
   const [weeks, setWeeks] = useState<PlanWeeks>(1);
@@ -94,13 +97,20 @@ export function CoachCard() {
 
   if (status === undefined) {
     return (
-      <Card>
-        <ActivityIndicator color={colors.accent} />
+      <Card style={hero ? { marginBottom: space.lg } : undefined}>
+        <ActivityIndicator color={colors.accentInk} />
       </Card>
     );
   }
 
   if (status && isWaiting(status.status)) {
+    if (hero) {
+      return (
+        <HeroShell tag={t('coach.hero.waitTag')} title={t('coach.hero.waitTitle')} body={t('coach.reviewingBody', { weeks: weeksLabel(status.weeks), date: date(status.createdAt) })} done={2}>
+          <Button label={t('coach.hero.talk')} variant="secondary" size="lg" style={{ marginTop: space.md }} onPress={() => nav.setTab('coach')} />
+        </HeroShell>
+      );
+    }
     return (
       <Card>
         <Txt variant="h2">{t('coach.reviewing')}</Txt>
@@ -108,6 +118,49 @@ export function CoachCard() {
           {t('coach.reviewingBody', { weeks: weeksLabel(status.weeks), date: date(status.createdAt) })}
         </Txt>
       </Card>
+    );
+  }
+
+  const failed = error || status?.status === 'failed';
+  const errorLines = (
+    <>
+      {failed ? (
+        <Txt variant="small" color={colors.danger} style={{ marginTop: space.sm }}>
+          {t(ERRORS[error ?? 'failed'])}
+        </Txt>
+      ) : null}
+      {user?.admin && detail && failed ? (
+        <Txt variant="tiny" color={colors.muted} style={{ marginTop: space.xs }}>
+          {detail}
+        </Txt>
+      ) : null}
+    </>
+  );
+  const askButton = (size?: 'lg') =>
+    checking && user?.profile ? (
+      <PlanQuestions profile={user.profile} asking={asking} onSend={ask} onCancel={() => setChecking(false)} />
+    ) : (
+      <Button
+        label={asking ? t('coach.asking') : withQuestions ? t('coach.newPlan') : size ? `${t('coach.ask')}  →` : t('coach.ask')}
+        disabled={asking}
+        size={size}
+        style={{ marginTop: space.md }}
+        onPress={() => (withQuestions ? setChecking(true) : ask())}
+      />
+    );
+
+  if (hero) {
+    return (
+      <HeroShell tag={t('coach.hero.tag')} title={t('coach.hero.title')} body={t('coach.hero.body')} done={0}>
+        <View style={{ marginTop: space.sm }}>
+          <Txt variant="label" color={colors.muted} style={{ marginBottom: space.xs }}>
+            {t('coach.hero.length')}
+          </Txt>
+          <Segmented value={weeks} onChange={setWeeks} options={PLAN_WEEKS.map((w) => ({ value: w, label: weeksLabel(w) }))} />
+        </View>
+        {errorLines}
+        {askButton('lg')}
+      </HeroShell>
     );
   }
 
@@ -148,6 +201,39 @@ export function CoachCard() {
         />
       )}
     </Card>
+  );
+}
+
+// The hero card's frame: a chip, a big title, a line, and the three steps of getting a plan (the first `done` ticked).
+function HeroShell({ tag, title, body, done, children }: { tag: string; title: string; body: string; done: number; children: React.ReactNode }) {
+  const t = useT();
+  const steps = [t('coach.hero.step1'), t('coach.hero.step2'), t('coach.hero.step3')];
+  return (
+    <View style={{ backgroundColor: colors.surface, borderRadius: radius.xl, padding: 18, paddingBottom: 16, marginBottom: space.lg }}>
+      <Row>
+        <Badge label={tag} color={colors.accent} textColor={colors.accentText} />
+      </Row>
+      <Txt style={{ fontFamily: fonts.display, fontSize: 48, lineHeight: 46, textTransform: 'uppercase', marginTop: space.md }}>{title}</Txt>
+      <Txt variant="small" color={colors.muted} style={{ marginTop: space.sm }}>
+        {body}
+      </Txt>
+      <View style={{ marginTop: space.md }}>
+        {steps.map((step, i) => {
+          const ticked = i < done;
+          const now = done > 0 && i === done;
+          return (
+            <Row key={i} style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Txt style={{ width: 34, fontFamily: fonts.bold, color: ticked ? colors.accentInk : colors.muted }}>{ticked ? '✓' : `0${i + 1}`}</Txt>
+              <Txt style={{ flex: 1, fontWeight: now ? '700' : '400' }} color={ticked ? colors.muted : colors.text}>
+                {step}
+              </Txt>
+              {now ? <Badge label={t('coach.hero.now')} color={colors.surface2} textColor={colors.text} /> : null}
+            </Row>
+          );
+        })}
+      </View>
+      {children}
+    </View>
   );
 }
 
@@ -194,7 +280,7 @@ function PlanQuestions({
   );
   return (
     <View style={{ marginTop: space.md }}>
-      <Txt variant="label" color={colors.accent}>
+      <Txt variant="label" color={colors.accentInk}>
         {t('coach.ci.title')}
       </Txt>
       <Txt variant="small" color={colors.muted} style={{ marginTop: 4 }}>

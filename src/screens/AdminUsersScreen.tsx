@@ -77,7 +77,7 @@ export function AdminUsersScreen() {
         </Txt>
       ) : null}
       {!users ? (
-        failed ? null : <ActivityIndicator color={colors.accent} style={{ marginTop: space.xl }} />
+        failed ? null : <ActivityIndicator color={colors.accentInk} style={{ marginTop: space.xl }} />
       ) : users.length === 0 ? (
         <Txt color={colors.muted} style={{ marginTop: space.xl }}>
           {t('users.none')}
@@ -97,7 +97,7 @@ export function AdminUsersScreen() {
                     </Txt>
                   ) : null}
                   <Row gap={6} style={{ marginTop: 6, flexWrap: 'wrap' }}>
-                    {u.plan === 'pro' ? <Badge label="PRO" color={colors.accent} textColor={colors.accentText} /> : <Badge label="FREE" />}
+                    {u.plan === 'pro' ? <Badge label="PRO" color={colors.accentInk} textColor={colors.accentText} /> : <Badge label="FREE" />}
                     {u.admin ? <Badge label="ADMIN" /> : null}
                     {u.coach ? <Badge label="COACH" /> : null}
                     {day(u.createdAt) ? (
@@ -108,7 +108,7 @@ export function AdminUsersScreen() {
                   </Row>
                 </View>
                 {busy === u.id ? (
-                  <ActivityIndicator color={colors.accent} />
+                  <ActivityIndicator color={colors.accentInk} />
                 ) : (
                   <View style={{ alignItems: 'center', gap: 2 }}>
                     <Switch

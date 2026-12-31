@@ -72,7 +72,7 @@ export function HistoryScreen() {
         <Card onPress={() => showPro('info')} style={{ borderStyle: 'dashed', borderColor: colors.faint }}>
           <Txt variant="small">{t('history.free')}</Txt>
           <Row style={{ marginTop: 6 }}>
-            <Badge label="PRO" color={colors.accent} textColor={colors.accentText} />
+            <Badge label="PRO" color={colors.accentInk} textColor={colors.accentText} />
             <Txt variant="small" color={colors.muted} style={{ flex: 1 }}>
               {t('history.pro')}
             </Txt>
@@ -166,12 +166,12 @@ export function WorkoutDetailScreen({ id }: { id: string }) {
               </Txt>
             ) : null}
             {b.score ? (
-              <Txt style={{ fontWeight: '800', marginTop: 2 }} color={colors.accent}>
+              <Txt style={{ fontWeight: '800', marginTop: 2 }} color={colors.accentInk}>
                 {`AMRAP · ${t('run.score', { rounds: b.score.rounds, reps: b.score.reps })}`}
               </Txt>
             ) : null}
             {b.forTime ? (
-              <Txt style={{ fontWeight: '800', marginTop: 2 }} color={colors.accent}>
+              <Txt style={{ fontWeight: '800', marginTop: 2 }} color={colors.accentInk}>
                 {`For time · ${forTimeText(t, b.forTime)}`}
               </Txt>
             ) : null}
@@ -182,7 +182,7 @@ export function WorkoutDetailScreen({ id }: { id: string }) {
                   {e.seconds ? `${e.seconds}"` : ''}
                   {e.meters ? `${e.meters} m` : ''}
                   {e.calories ? `${e.calories} cal` : ''} {exerciseById(e.exerciseId)?.name ?? '?'}
-                  {e.weightKg ? <Txt variant="small" color={colors.accent}>{` +${e.weightKg}kg`}</Txt> : null}
+                  {e.weightKg ? <Txt variant="small" color={colors.accentInk}>{` +${e.weightKg}kg`}</Txt> : null}
                   {e.band ? <Txt variant="small" color={colors.muted}>{` · ${t(`band.${e.band}`).toLowerCase()}`}</Txt> : null}
                 </Txt>
               ))}

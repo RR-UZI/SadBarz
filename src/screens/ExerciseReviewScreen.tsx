@@ -95,7 +95,7 @@ export function ExerciseReviewScreen() {
         </Txt>
       ) : null}
       {!list ? (
-        failed ? null : <ActivityIndicator color={colors.accent} style={{ marginTop: space.xl }} />
+        failed ? null : <ActivityIndicator color={colors.accentInk} style={{ marginTop: space.xl }} />
       ) : list.length === 0 ? (
         <Txt color={colors.muted} style={{ marginTop: space.xl }}>
           {t('exReview.none')}
@@ -203,7 +203,7 @@ export function ExerciseReviewHomeCard() {
     return () => clearInterval(timer);
   }, []);
   return (
-    <Section title={t('exReview.title')} right={waiting ? <Badge label={String(waiting)} color={colors.accent} textColor={colors.accentText} /> : undefined}>
+    <Section title={t('exReview.title')} right={waiting ? <Badge label={String(waiting)} color={colors.accentInk} textColor={colors.accentText} /> : undefined}>
       <Card>
         <Txt>{waiting ? t('exReview.homeBody', { n: waiting }) : t('exReview.homeNone')}</Txt>
         <Button label={t('exReview.open')} size="sm" variant={waiting ? 'primary' : 'secondary'} style={{ marginTop: space.md }} onPress={() => nav.push({ name: 'exerciseReview' })} />

@@ -141,7 +141,7 @@ export function ExercisePicker({ visible, onClose, onPick }: { visible: boolean;
                       </Txt>
                       {item.custom ? (
                         <Pressable onPress={() => startEdit(item)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${t('exercise.rename')}: ${item.name}`}>
-                          <Txt variant="small" color={colors.accent}>
+                          <Txt variant="small" color={colors.accentInk}>
                             ✎
                           </Txt>
                         </Pressable>

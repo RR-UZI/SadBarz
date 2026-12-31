@@ -7,6 +7,7 @@ type Filter = (r: Row) => boolean;
 export interface FakeUser {
   id: string;
   app_metadata?: Record<string, unknown>;
+  email?: string;
   user_metadata?: Record<string, unknown>;
 }
 

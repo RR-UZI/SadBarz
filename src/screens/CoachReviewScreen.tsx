@@ -9,6 +9,7 @@ import { useT, type StringKey } from '../i18n';
 import {
   approvePlan,
   checkPlans,
+  deletePlan,
   loadPlan,
   onPlansChanged,
   plansChanged,
@@ -21,6 +22,7 @@ import {
   type ReviewItem,
   type ReviewPlan,
 } from '../lib/coach';
+import { confirm } from '../lib/confirm';
 import { useNav } from '../navigation';
 import { useApp } from '../store/AppStore';
 import { useAuth } from '../store/Auth';
@@ -107,7 +109,7 @@ export function CoachReviewScreen() {
   return (
     <Screen title={t('review.title')} onBack={nav.pop}>
       {!list ? (
-        failed ? <Txt color={colors.danger}>{t('review.saveError')}</Txt> : <ActivityIndicator color={colors.accent} />
+        failed ? <Txt color={colors.danger}>{t('review.saveError')}</Txt> : <ActivityIndicator color={colors.accentInk} />
       ) : (
         <>
           <Section title={t('review.pending')}>
@@ -163,7 +165,7 @@ export function CoachPlanScreen({ id }: { id: string }) {
   if (plan === undefined) {
     return (
       <Screen title="" onBack={nav.pop}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accentInk} />
       </Screen>
     );
   }
@@ -237,6 +239,26 @@ export function CoachPlanScreen({ id }: { id: string }) {
     refresh();
   };
 
+  const remove = () =>
+    confirm(
+      t(plan.status === 'approved' ? 'review.deleteConfirmApproved' : 'review.deleteConfirm'),
+      async () => {
+        setBusy(true);
+        setProblem(null);
+        try {
+          await deletePlan(plan.id);
+          edits.delete(id);
+          plansChanged();
+          nav.pop();
+        } catch (e) {
+          setProblem(`${t('review.deleteError')} ${e instanceof Error ? e.message : ''}`.trim());
+          setBusy(false);
+        }
+      },
+      t('review.delete'),
+      t('common.cancel'),
+    );
+
   return (
     <Screen
       title={plan.name || plan.email || t('review.athlete')}
@@ -298,7 +320,7 @@ export function CoachPlanScreen({ id }: { id: string }) {
         </Card>
       ) : null}
       {plan.status === 'approved' ? (
-        <Txt color={colors.accent} style={{ marginTop: space.md }}>
+        <Txt color={colors.accentInk} style={{ marginTop: space.md }}>
           {t('review.approvedNote')}
         </Txt>
       ) : null}
@@ -315,7 +337,7 @@ export function CoachPlanScreen({ id }: { id: string }) {
       ) : null}
       {plan.input.change ? (
         <Card style={{ marginTop: space.md, borderColor: colors.accent }}>
-          <Txt variant="label" color={colors.accent}>
+          <Txt variant="label" color={colors.accentInk}>
             {t('review.chatChange')}
           </Txt>
           <Txt style={{ marginTop: 4 }}>{plan.input.change.note}</Txt>
@@ -343,11 +365,11 @@ export function CoachPlanScreen({ id }: { id: string }) {
 
       {week ? (
         <>
-          <Section title={t('review.coach')} right={edited ? <Badge label={t('review.edited')} color={colors.accent} textColor={colors.accentText} /> : undefined}>
+          <Section title={t('review.coach')} right={edited ? <Badge label={t('review.edited')} color={colors.accentInk} textColor={colors.accentText} /> : undefined}>
             <Card>
               {week.summary ? <Txt>{week.summary}</Txt> : null}
               {week.progression ? (
-                <Txt variant="small" color={colors.accent} style={{ marginTop: space.sm }}>
+                <Txt variant="small" color={colors.accentInk} style={{ marginTop: space.sm }}>
                   {t('review.progression')}: {week.progression}
                 </Txt>
               ) : null}
@@ -376,6 +398,13 @@ export function CoachPlanScreen({ id }: { id: string }) {
           ))}
         </>
       ) : null}
+
+      {problem && !canReview && !(canFix && edited) ? (
+        <Txt variant="small" color={colors.danger} style={{ marginTop: space.md }}>
+          {problem}
+        </Txt>
+      ) : null}
+      <Button label={t('review.delete')} variant="danger" style={{ marginTop: space.xl }} onPress={remove} disabled={busy} />
     </Screen>
   );
 }
@@ -448,7 +477,7 @@ export function ReviewHomeCard() {
     };
   }, []);
   return (
-    <Section title={t('review.title')} right={waiting ? <Badge label={String(waiting)} color={colors.accent} textColor={colors.accentText} /> : undefined}>
+    <Section title={t('review.title')} right={waiting ? <Badge label={String(waiting)} color={colors.accentInk} textColor={colors.accentText} /> : undefined}>
       <Card>
         <Txt>{waiting ? t('review.homeBody', { n: waiting }) : t('review.homeNone')}</Txt>
         <Button label={t('review.open')} size="sm" variant={waiting ? 'primary' : 'secondary'} style={{ marginTop: space.md }} onPress={() => nav.push({ name: 'coachReview' })} />
@@ -470,7 +499,7 @@ function CheckInCard({ checkIn: c }: { checkIn: PlanCheckIn }) {
   ];
   return (
     <Card style={{ marginTop: space.md, borderColor: colors.accent }}>
-      <Txt variant="label" color={colors.accent}>
+      <Txt variant="label" color={colors.accentInk}>
         {t('review.ci.title')}
       </Txt>
       {rows.map(([k, v]) => (
