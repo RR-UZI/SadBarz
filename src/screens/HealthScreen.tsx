@@ -26,7 +26,7 @@ import {
   type HealthLink,
   type StageType,
 } from '../lib/health';
-import { showPro } from '../lib/plan';
+import { PRO_OFFER_SHOWN, showPro } from '../lib/plan';
 import { hm, insights, mean, readiness, summary, values, type Days, type Metric } from '../lib/healthStats';
 import { useApp } from '../store/AppStore';
 import { useAuth } from '../store/Auth';
@@ -61,7 +61,7 @@ function HealthPromo() {
             <Txt key={k}>✓ {t(k)}</Txt>
           ))}
         </View>
-        <Button label={t('pro.cta')} onPress={() => showPro()} />
+        <Button label={PRO_OFFER_SHOWN ? t('pro.cta') : t('settings.seePro')} onPress={() => showPro()} />
       </Card>
     </Screen>
   );

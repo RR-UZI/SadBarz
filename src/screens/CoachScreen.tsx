@@ -22,7 +22,7 @@ import {
   sendToCoach,
 } from '../lib/coachChat';
 import { confirm } from '../lib/confirm';
-import { showPro } from '../lib/plan';
+import { PRO_OFFER_SHOWN, showPro } from '../lib/plan';
 import { useNav } from '../navigation';
 import { useApp } from '../store/AppStore';
 import { useAuth } from '../store/Auth';
@@ -376,7 +376,7 @@ function CoachPromo() {
             <Txt key={k}>✓ {t(k)}</Txt>
           ))}
         </View>
-        <Button label={t('pro.cta')} onPress={() => showPro()} />
+        <Button label={PRO_OFFER_SHOWN ? t('pro.cta') : t('settings.seePro')} onPress={() => showPro()} />
       </Card>
     </Screen>
   );

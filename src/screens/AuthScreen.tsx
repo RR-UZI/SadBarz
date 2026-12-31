@@ -3,6 +3,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import React, { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 
+import { LegalLinks } from '../components/LegalLinks';
 import { LogoMark, LogoWordmark } from '../components/Logo';
 import { Button, Card, Field, Row, Screen, Txt } from '../components/ui';
 import { useT, type StringKey } from '../i18n';
@@ -148,6 +149,7 @@ function SignUp({ email, setEmail, go }: EmailProps) {
         <Txt variant="tiny" color={colors.faint} style={{ textAlign: 'center' }}>
           {t('auth.terms')}
         </Txt>
+        <LegalLinks />
         <SwitchLink textKey="auth.haveAccountQ" linkKey="auth.alreadyLink" onPress={() => go('login')} />
       </View>
       <PreviewNote />

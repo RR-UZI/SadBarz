@@ -4,6 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { LegalLinks } from '../components/LegalLinks';
 import { LogoMark } from '../components/Logo';
 import { Button, Field, Row, Screen, Select, Txt } from '../components/ui';
 import { useT } from '../i18n';
@@ -19,6 +20,32 @@ function Logo() {
     <View style={{ alignItems: 'center', paddingTop: space.xl * 2, paddingBottom: space.xl }}>
       <LogoMark size={96} />
     </View>
+  );
+}
+
+// A box to tick, with its sentence beside it (the whole row toggles it).
+function AcceptBox({ checked, label, onToggle }: { checked: boolean; label: string; onToggle: () => void }) {
+  return (
+    <Pressable onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked }} aria-checked={checked}>
+      <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
+        <View
+          style={{
+            width: 26,
+            height: 26,
+            borderRadius: radius.sm,
+            borderWidth: 2,
+            borderColor: checked ? colors.accent : colors.border,
+            backgroundColor: checked ? colors.accent : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: 2,
+          }}
+        >
+          {checked ? <Txt style={{ color: colors.accentText, fontWeight: '900', fontSize: 16, lineHeight: 18 }}>✓</Txt> : null}
+        </View>
+        <Txt style={{ flex: 1, lineHeight: 22 }}>{label}</Txt>
+      </Row>
+    </Pressable>
   );
 }
 
@@ -40,7 +67,10 @@ export function AgeScreen() {
     [locale],
   );
   const years = useMemo(() => birthYears().map((y) => ({ value: String(y), label: String(y) })), []);
-  const done = !!month && !!year;
+  // Ticking the box accepts the terms and the privacy notice, including the express consent the Mexican law asks
+  // for sensitive data (injuries, Google Health). The age answer keeps the time and the terms version as its record.
+  const [accepted, setAccepted] = useState(false);
+  const done = !!month && !!year && accepted;
   return (
     <Screen footer={<Button label={t('age.continue')} size="lg" disabled={!done} onPress={() => done && answer(Number(year), Number(month))} />}>
       <Logo />
@@ -60,6 +90,10 @@ export function AgeScreen() {
             {t('age.year')}
           </Txt>
           <Select value={year} options={years} onChange={setYear} placeholder={t('age.year')} />
+        </View>
+        <View style={{ marginTop: space.md, gap: space.sm }}>
+          <AcceptBox checked={accepted} label={t('age.accept')} onToggle={() => setAccepted((a) => !a)} />
+          <LegalLinks align="left" />
         </View>
       </View>
     </Screen>
@@ -149,37 +183,18 @@ export function GuardianConsentScreen() {
           }}
           inputProps={{ keyboardType: 'email-address', inputMode: 'email', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'off' }}
         />
-        <Pressable
-          onPress={() => {
+        <AcceptBox
+          checked={accepted}
+          label={t('age.guardianAccept')}
+          onToggle={() => {
             setAccepted((a) => !a);
             setError(null);
           }}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: accepted }}
-          aria-checked={accepted}
-        >
-          <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-            <View
-              style={{
-                width: 26,
-                height: 26,
-                borderRadius: radius.sm,
-                borderWidth: 2,
-                borderColor: accepted ? colors.accent : colors.border,
-                backgroundColor: accepted ? colors.accent : 'transparent',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginTop: 2,
-              }}
-            >
-              {accepted ? <Txt style={{ color: colors.accentText, fontWeight: '900', fontSize: 16, lineHeight: 18 }}>✓</Txt> : null}
-            </View>
-            <Txt style={{ flex: 1, lineHeight: 22 }}>{t('age.guardianAccept')}</Txt>
-          </Row>
-        </Pressable>
+        />
         <Txt variant="small" color={colors.faint}>
           {t('age.guardianRecord')}
         </Txt>
+        <LegalLinks align="left" />
         {error ? (
           <View accessibilityRole="alert">
             <Txt variant="small" color={colors.danger}>
