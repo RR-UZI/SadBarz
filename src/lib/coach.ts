@@ -418,7 +418,7 @@ export function planTiming(plan: MyPlan, today: string) {
 // Every plan has a code (SB-7K4QXM) that only Uzi sees and hands out. Redeeming one adds that plan's routines to Rutinas.
 // The server checks the limit: Free 1 code a month, Pro as many as they like.
 
-export type RedeemError = 'not_found' | 'limit' | 'auth' | 'offline' | 'failed';
+export type RedeemError = 'not_found' | 'limit' | 'too_many' | 'auth' | 'offline' | 'failed';
 
 export interface Redeemed {
   code: string;
@@ -429,7 +429,8 @@ export interface Redeemed {
   exercises: Exercise[];
 }
 
-export type RedeemResult = { ok: true; plan: Redeemed } | { ok: false; error: RedeemError; next?: string };
+/** next: when a free account can redeem again; left: tries left after a wrong code; minutes: wait after too many wrong codes. */
+export type RedeemResult = { ok: true; plan: Redeemed } | { ok: false; error: RedeemError; next?: string; left?: number; minutes?: number };
 
 /** The current version of plans behind codes this account redeemed (null when it can't ask). */
 export async function redeemedPlans(codes: string[]): Promise<{ code: string; version: string; days: { day: number; routine: Routine }[]; exercises: Exercise[] }[] | null> {
@@ -450,10 +451,17 @@ export async function redeemCode(code: string): Promise<RedeemResult> {
   if (!supabase) return { ok: false, error: 'offline' };
   const { data, error } = await supabase.rpc('redeem_plan_code', { plan_code: code });
   if (error) return { ok: false, error: 'failed' };
-  const answer = (data ?? {}) as Partial<Redeemed> & { error?: string; next?: string };
+  const answer = (data ?? {}) as Partial<Redeemed> & { error?: string; next?: string; left?: unknown; minutes?: unknown };
   if (answer.error) {
-    const known: RedeemError[] = ['not_found', 'limit', 'auth'];
-    return { ok: false, error: known.includes(answer.error as RedeemError) ? (answer.error as RedeemError) : 'failed', next: answer.next };
+    const known: RedeemError[] = ['not_found', 'limit', 'too_many', 'auth'];
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+    return {
+      ok: false,
+      error: known.includes(answer.error as RedeemError) ? (answer.error as RedeemError) : 'failed',
+      next: answer.next,
+      left: num(answer.left),
+      minutes: num(answer.minutes),
+    };
   }
   if (!answer.code || !Array.isArray(answer.days)) return { ok: false, error: 'failed' };
   return {
