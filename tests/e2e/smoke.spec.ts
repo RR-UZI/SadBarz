@@ -91,6 +91,7 @@ async function answerAge(page: Page, year: number) {
   await page.getByText('Marzo', { exact: true }).click();
   await page.getByText('Año', { exact: true }).last().click();
   await page.getByText(String(year), { exact: true }).click();
+  await page.getByRole('checkbox').click();
   await page.getByText('Continuar', { exact: true }).click();
 }
 

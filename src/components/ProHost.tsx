@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, View } from 'react-native';
 
 import { useT } from '../i18n';
-import { FREE_ROUTINE_LIMIT, registerProHost, type ProReason } from '../lib/plan';
+import { FREE_ROUTINE_LIMIT, PRO_OFFER_SHOWN, registerProHost, type ProReason } from '../lib/plan';
 import { useAuth } from '../store/Auth';
 import { colors, radius, space } from '../theme';
 import { Badge, Button, Txt } from './ui';
@@ -58,20 +58,26 @@ export function ProHost() {
               </Txt>
             ))}
           </View>
-          <Txt variant="h2">{t('pro.price')}</Txt>
-          {sent ? (
-            <Txt color={colors.success} style={{ fontWeight: '700' }}>
-              {t('pro.thanks')}
-            </Txt>
+          {PRO_OFFER_SHOWN ? (
+            <>
+              <Txt variant="h2">{t('pro.price')}</Txt>
+              {sent ? (
+                <Txt color={colors.success} style={{ fontWeight: '700' }}>
+                  {t('pro.thanks')}
+                </Txt>
+              ) : (
+                <Button
+                  label={t('pro.cta')}
+                  size="lg"
+                  onPress={() => {
+                    setSent(true);
+                    markProInterest();
+                  }}
+                />
+              )}
+            </>
           ) : (
-            <Button
-              label={t('pro.cta')}
-              size="lg"
-              onPress={() => {
-                setSent(true);
-                markProInterest();
-              }}
-            />
+            <Txt color={colors.muted}>{t('pro.notInApp')}</Txt>
           )}
           <Button label={sent ? t('common.done') : t('pro.notNow')} variant="ghost" onPress={close} />
         </View>
